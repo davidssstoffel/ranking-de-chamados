@@ -1,0 +1,310 @@
+/**
+ * API do jogo "Andar da TI" (public/andar-da-ti.html).
+ *
+ *  GET  /api/andar            -> estado público (usuários sem senha + chamados)
+ *  POST /api/andar {a: ...}   -> ações: entrar, chamado, excluir, rejeitar,
+ *                                senha, usuario (criar/editar/excluir)
+ *
+ * Usuários, senhas (scrypt com sal) e chamados ficam só no servidor
+ * (Vercel Blob privado). O navegador recebe apenas um token assinado
+ * (HMAC com ANDAR_SECRET) que vale por 12 horas e deixa de valer quando a
+ * senha é trocada.
+ */
+
+import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
+import { getCloudStore, PreconditionFailed } from "@/server/cloudStore";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const PATH = "andar/estado.json";
+const TOKEN_TTL = 12 * 3600 * 1000;
+const MAX_DESKS = 7;
+
+type Role = "admin" | "user";
+interface User { u: string; name: string; role: Role; desk: number; salt: string; h: string; must: boolean }
+interface Ticket { id: string; num: string; u: string; name: string; by: string; ts: number; dk: string; wk: string; rj?: number }
+interface Doc { v: 1; rev?: number; users: User[]; tickets: Ticket[] }
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+function hashPw(pw: string, salt: string): string {
+  return scryptSync(pw, salt, 32).toString("hex");
+}
+function mkUser(u: string, name: string, role: Role, pw: string, desk: number): User {
+  const salt = randomBytes(16).toString("hex");
+  return { u, name, role, desk, salt, h: hashPw(pw, salt), must: true };
+}
+function seedDoc(): Doc {
+  const pw = "123456";
+  return {
+    v: 1,
+    tickets: [],
+    users: [
+      mkUser("david", "David", "admin", pw, 1),
+      mkUser("taynara", "Taynara", "admin", pw, 4),
+      mkUser("daniel", "Daniel", "user", pw, 0),
+      mkUser("gustavo", "Gustavo", "user", pw, 2),
+      mkUser("samuel", "Samuel", "user", pw, 3),
+    ],
+  };
+}
+
+function secret(): string {
+  const s = process.env.ANDAR_SECRET;
+  if (!s || s.length < 16) throw new Error("ANDAR_SECRET não configurada");
+  return s;
+}
+function sign(u: User, exp: number): string {
+  const body = u.u + "." + exp;
+  const mac = createHmac("sha256", secret()).update(body + "." + u.h.slice(0, 16)).digest("hex");
+  return Buffer.from(body).toString("base64url") + "." + mac;
+}
+function verify(doc: Doc, token: string | null): User | null {
+  if (!token) return null;
+  const [b, mac] = token.split(".");
+  if (!b || !mac) return null;
+  let body: string;
+  try { body = Buffer.from(b, "base64url").toString(); } catch { return null; }
+  const i = body.lastIndexOf(".");
+  const login = body.slice(0, i), exp = Number(body.slice(i + 1));
+  const user = doc.users.find((x) => x.u === login);
+  if (!user || !(exp > Date.now())) return null;
+  const want = createHmac("sha256", secret()).update(body + "." + user.h.slice(0, 16)).digest("hex");
+  const a = Buffer.from(mac), c = Buffer.from(want);
+  return a.length === c.length && timingSafeEqual(a, c) ? user : null;
+}
+
+/* Datas no fuso do Brasil, no mesmo formato do navegador (ano-mês-dia, sem zero à esquerda). */
+function brNow(): Date {
+  const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(new Date());
+  const g = (t: string) => Number(p.find((x) => x.type === t)!.value);
+  return new Date(g("year"), g("month") - 1, g("day"));
+}
+function dayKey(): string {
+  const d = brNow();
+  return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+}
+function weekKey(): string {
+  const d = brNow();
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+}
+
+function json(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+}
+function publicState(doc: Doc) {
+  return {
+    users: doc.users.map((x) => ({ u: x.u, name: x.name, role: x.role, desk: x.desk })),
+    tickets: doc.tickets,
+    rev: doc.rev || 0,
+    wk: weekKey(),
+    dk: dayKey(),
+    now: Date.now(),
+  };
+}
+
+async function readDoc(fresh: boolean): Promise<{ doc: Doc; etag: string | null }> {
+  const r = await getCloudStore().read(PATH, { fresh });
+  if (!r || r.status !== 200) return { doc: seedDoc(), etag: null };
+  return { doc: JSON.parse(dec.decode(r.body)) as Doc, etag: r.etag };
+}
+async function writeDoc(doc: Doc, etag: string | null): Promise<void> {
+  await getCloudStore().write(PATH, enc.encode(JSON.stringify(doc)), "application/json", etag);
+}
+
+/** Lê, aplica a mudança e grava; se outro aparelho gravou no meio, tenta de novo. */
+async function mutate<T>(fn: (doc: Doc) => T): Promise<{ doc: Doc; out: T }> {
+  for (let i = 0; i < 5; i++) {
+    const { doc, etag } = await readDoc(true);
+    const out = fn(doc);
+    doc.rev = (doc.rev || 0) + 1;
+    // Mantém só 60 dias de histórico.
+    const cut = Date.now() - 60 * 86400000;
+    doc.tickets = doc.tickets.filter((t) => t.ts > cut);
+    try {
+      await writeDoc(doc, etag);
+      return { doc, out };
+    } catch (e) {
+      if (e instanceof PreconditionFailed) continue;
+      throw e;
+    }
+  }
+  throw new Error("Muitos acessos ao mesmo tempo. Tente de novo.");
+}
+
+class Fail extends Error {
+  status: number;
+  constructor(status: number, msg: string) {
+    super(msg);
+    this.status = status;
+  }
+}
+const LOGIN_RE = /^[a-z0-9._-]{3,20}$/;
+const NUM_RE = /^[A-Za-z0-9#._/-]{1,20}$/;
+
+/* Limite simples de tentativas de senha por login (na memória da instância). */
+const fails = new Map<string, { n: number; until: number }>();
+
+export async function GET(): Promise<Response> {
+  try {
+    const { doc, etag } = await readDoc(false);
+    if (etag === null) {
+      // Primeiro acesso: grava os usuários iniciais.
+      try { await writeDoc(doc, null); } catch { /* outro aparelho já criou */ }
+    }
+    return json(200, publicState(doc));
+  } catch (e) {
+    return json(500, { error: (e as Error).message });
+  }
+}
+
+export async function POST(req: Request): Promise<Response> {
+  let b: Record<string, unknown>;
+  try { b = (await req.json()) as Record<string, unknown>; } catch { return json(400, { error: "Pedido inválido." }); }
+  const a = String(b.a || "");
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer /, "") || null;
+  const str = (k: string, max = 200) => String(b[k] ?? "").slice(0, max);
+
+  try {
+    if (a === "entrar") {
+      const login = str("u", 40).trim().toLowerCase();
+      const f = fails.get(login);
+      if (f && f.until > Date.now()) return json(429, { error: "Muitas tentativas. Aguarde alguns segundos." });
+      const { doc, etag } = await readDoc(true);
+      if (etag === null) { try { await writeDoc(doc, null); } catch { /* ok */ } }
+      const u = doc.users.find((x) => x.u === login);
+      const ok = !!u && (() => { const x = Buffer.from(hashPw(str("p", 200), u.salt)), y = Buffer.from(u.h); return x.length === y.length && timingSafeEqual(x, y); })();
+      if (!u || !ok) {
+        const n = (f?.n || 0) + 1;
+        fails.set(login, { n: n >= 5 ? 0 : n, until: n >= 5 ? Date.now() + 30000 : 0 });
+        return json(401, { error: "Usuário ou senha incorretos." });
+      }
+      fails.delete(login);
+      return json(200, { token: sign(u, Date.now() + TOKEN_TTL), me: { u: u.u, name: u.name, role: u.role, must: u.must }, state: publicState(doc) });
+    }
+
+    // Daqui em diante é preciso estar autenticado.
+    const { doc: cur } = await readDoc(false);
+    let me = verify(cur, token);
+    if (!me) {
+      const fresh = await readDoc(true);
+      me = verify(fresh.doc, token);
+    }
+    if (!me) throw new Fail(401, "Sessão expirada. Entre novamente.");
+    const meLogin = me.u;
+    const isAdmin = me.role === "admin";
+
+    const run = async <T,>(fn: (doc: Doc, self: User) => T) => {
+      const { doc, out } = await mutate((d) => {
+        const self = d.users.find((x) => x.u === meLogin);
+        if (!self) throw new Fail(401, "Sessão expirada. Entre novamente.");
+        return fn(d, self);
+      });
+      return json(200, { ok: true, out, state: publicState(doc) });
+    };
+
+    if (a === "chamado") {
+      const num = str("num", 20).trim();
+      if (!num) throw new Fail(400, "Informe o número do chamado.");
+      if (!NUM_RE.test(num)) throw new Fail(400, "Use só letras, números e # . _ / - no número.");
+      const forLogin = isAdmin && b.u ? str("u", 40) : meLogin;
+      return await run((doc, self) => {
+        const owner = doc.users.find((x) => x.u === forLogin);
+        if (!owner) throw new Fail(400, "Usuário não encontrado.");
+        const wk = weekKey();
+        const dup = doc.tickets.find((t) => t.wk === wk && t.num.toLowerCase() === num.toLowerCase());
+        if (dup) throw new Fail(409, "O chamado " + num + " já foi registrado por " + dup.name + ".");
+        const t: Ticket = { id: "t" + randomBytes(5).toString("hex"), num, u: owner.u, name: owner.name, by: self.u, ts: Date.now(), dk: dayKey(), wk };
+        doc.tickets.push(t);
+        return t;
+      });
+    }
+
+    if (a === "senha") {
+      const p0 = str("p0"), p1 = str("p1");
+      if (p1.length < 6) throw new Fail(400, "A nova senha precisa ter ao menos 6 caracteres.");
+      if (p1 === p0) throw new Fail(400, "Escolha uma senha diferente da atual.");
+      return await run((doc, self) => {
+        const x = Buffer.from(hashPw(p0, self.salt)), y = Buffer.from(self.h);
+        if (x.length !== y.length || !timingSafeEqual(x, y)) throw new Fail(403, "A senha atual não confere.");
+        self.salt = randomBytes(16).toString("hex");
+        self.h = hashPw(p1, self.salt);
+        self.must = false;
+        return { token: sign(self, Date.now() + TOKEN_TTL) };
+      });
+    }
+
+    // Ações só de administrador.
+    if (!isAdmin) throw new Fail(403, "Apenas administradores podem fazer isso.");
+
+    if (a === "excluir") {
+      const id = str("id", 40);
+      return await run((doc) => {
+        const n = doc.tickets.length;
+        doc.tickets = doc.tickets.filter((t) => t.id !== id);
+        if (doc.tickets.length === n) throw new Fail(404, "Chamado não encontrado.");
+        return true;
+      });
+    }
+
+    if (a === "rejeitar") {
+      const id = str("id", 40);
+      return await run((doc) => {
+        const t = doc.tickets.find((x) => x.id === id);
+        if (!t) throw new Fail(404, "Chamado não encontrado.");
+        t.rj = Date.now();
+        return true;
+      });
+    }
+
+    if (a === "usuario") {
+      const op = str("op", 10);
+      const login = str("u", 40).trim().toLowerCase();
+      const name = str("name", 14).trim();
+      const role: Role = b.role === "admin" ? "admin" : "user";
+      const pw = str("p", 200);
+      return await run((doc, self) => {
+        const admins = doc.users.filter((x) => x.role === "admin").length;
+        if (op === "criar") {
+          if (!LOGIN_RE.test(login)) throw new Fail(400, "Login: 3 a 20 letras minúsculas, números, ponto, hífen ou _.");
+          if (doc.users.some((x) => x.u === login)) throw new Fail(409, "Esse login já existe.");
+          if (!name) throw new Fail(400, "Informe o nome.");
+          if (pw.length < 6) throw new Fail(400, "A senha precisa ter ao menos 6 caracteres.");
+          const used = new Set(doc.users.map((x) => x.desk));
+          let desk = -1;
+          for (let i = 0; i < MAX_DESKS; i++) if (!used.has(i)) { desk = i; break; }
+          if (desk < 0) throw new Fail(400, "O andar já está cheio (" + MAX_DESKS + " mesas).");
+          doc.users.push(mkUser(login, name, role, pw, desk));
+          return true;
+        }
+        const u = doc.users.find((x) => x.u === login);
+        if (!u) throw new Fail(404, "Usuário não encontrado.");
+        if (op === "editar") {
+          if (!name) throw new Fail(400, "O nome não pode ficar vazio.");
+          if (u.role === "admin" && role !== "admin" && admins < 2) throw new Fail(400, "Precisa existir ao menos um administrador.");
+          if (pw && pw.length < 6) throw new Fail(400, "A nova senha precisa ter ao menos 6 caracteres.");
+          u.name = name;
+          u.role = role;
+          doc.tickets.forEach((t) => { if (t.u === u.u) t.name = name; });
+          if (pw) { u.salt = randomBytes(16).toString("hex"); u.h = hashPw(pw, u.salt); u.must = true; }
+          return true;
+        }
+        if (op === "excluir") {
+          if (u.u === self.u) throw new Fail(400, "Você não pode excluir o próprio usuário.");
+          if (u.role === "admin" && admins < 2) throw new Fail(400, "Precisa existir ao menos um administrador.");
+          doc.users = doc.users.filter((x) => x !== u);
+          return true;
+        }
+        throw new Fail(400, "Operação inválida.");
+      });
+    }
+
+    return json(400, { error: "Ação desconhecida." });
+  } catch (e) {
+    if (e instanceof Fail) return json(e.status, { error: e.message });
+    return json(500, { error: (e as Error).message || "Erro no servidor." });
+  }
+}
