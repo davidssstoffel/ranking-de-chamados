@@ -40,9 +40,15 @@ const nextConfig = {
     // Importa só os ícones usados do lucide-react.
     optimizePackageImports: ["lucide-react", "date-fns"],
   },
+  // O jogo "Andar da TI" (public/andar-da-ti.html) responde em /ranking.
+  async rewrites() {
+    return { beforeFiles: [{ source: "/ranking", destination: "/andar-da-ti.html" }], afterFiles: [], fallback: [] };
+  },
   // Endereços da agenda (removida): levam para o início da administração.
   async redirects() {
     return [
+      { source: "/andar-da-ti", destination: "/ranking/", permanent: false },
+      { source: "/andar-da-ti.html", destination: "/ranking/", permanent: false },
       { source: "/admin/compromissos/", destination: "/admin/", permanent: false },
       { source: "/admin/calendarios/", destination: "/admin/", permanent: false },
       { source: "/admin/tarefas/", destination: "/admin/", permanent: false },
