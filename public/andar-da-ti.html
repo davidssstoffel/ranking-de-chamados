@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0c1226">
-<title>Andar da TI</title>
+<title>Sala da TI</title>
 <style>
 :root{
   --night:#0c1226; --navy:#17234a; --navy2:#223466; --edge:#0a0f20; --paper:#eef3ff;
@@ -145,7 +145,7 @@ body.mob #panel{width:100%}
 <body>
 <div id="stage">
   <div id="head">
-    <div id="logo">🖥️ Andar da TI</div>
+    <div id="logo">🖥️ Sala da TI</div>
     <span id="wk"></span>
     <div id="tabs" role="tablist"><button class="chip tabb on" data-f="-1">Tudo</button><button class="chip tabb" data-f="0">Rolar</button><button class="chip tabb" data-f="1">Informática</button><button class="chip tabb" data-f="3">Setores</button><button class="chip tabb" data-f="2">Lab + Bibl.</button></div>
     <span class="sp"></span>
@@ -303,7 +303,7 @@ function px(x,y,w,h,c){cx2.fillStyle=c;cx2.fillRect(x,y,w,h);cx2.strokeStyle="rg
 
 /* ============================== Cenário fixo ============================== */
 var fl=1;
-function signText(){return fl===1?"SALA DA INFORMÁTICA":fl===2?"BIBLIOTECA + LAB":"SETORES"}
+function signText(){return fl===1?"INFORMÁTICA":fl===2?"BIBLIOTECA + LAB":"SETORES"}
 function tileColor(gx,gy){
   var o=(gx+gy)%2;
   if(fl===1){var srv=(gy<2.0)||(gx<1.2);return srv?(o?"#2a3346":"#262e40"):(o?"#42557a":"#3c4e72")}
