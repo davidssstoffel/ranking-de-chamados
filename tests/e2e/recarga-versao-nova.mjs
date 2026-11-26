@@ -1,0 +1,17 @@
+import puppeteer from 'puppeteer-core';
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--no-sandbox'], headless: true });
+const p = await b.newPage(); await p.setViewport({ width: 1280, height: 800 });
+let loads = 0; p.on('load', () => loads++);
+await p.goto('http://localhost:4123/painel/', { waitUntil: 'networkidle0' });
+console.log('build da página:', await p.evaluate(() => [...document.scripts].length > 0));
+const st = await (await fetch('http://localhost:4123/api/nuvem/status/')).json();
+console.log('servidor anuncia:', st.build);
+await new Promise(r => setTimeout(r, 45000));
+console.log((loads >= 2 ? 'PASS' : 'FAIL') + ' painel recarregou sozinho com versão nova no servidor (cargas: ' + loads + ')');
+await new Promise(r => setTimeout(r, 45000));
+console.log((loads === 2 ? 'PASS' : 'FAIL') + ' recarrega só uma vez (sem laço) — cargas: ' + loads);
+const a = await b.newPage(); let aloads = 0; a.on('load', () => aloads++);
+await a.goto('http://localhost:4123/admin/', { waitUntil: 'networkidle0' });
+await new Promise(r => setTimeout(r, 40000));
+console.log((aloads === 1 ? 'PASS' : 'FAIL') + ' /admin não recarrega sozinho (cargas: ' + aloads + ')');
+await b.close();

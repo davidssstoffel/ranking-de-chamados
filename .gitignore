@@ -1,0 +1,43 @@
+# Dependências
+node_modules/
+
+# Next.js
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+
+# Vercel
+.vercel
+
+# Variáveis locais
+.env
+.env*.local
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Sistema / editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Dados pessoais — NUNCA versionar
+# Backups exportados do tablet e fotos/avatares de colaboradores.
+backups/
+*.swc-backup.json
+smart-wall-calendar-backup-*.json
+avatares/
+avatars/
+fotos/
+tests/e2e/capturas/
+
+# Calendários gerados pelos testes
+tests/e2e/ics-server/*.ics
+
+# Nuvem simulada em desenvolvimento (NUVEM_DEV_DIR): contém dados reais
+.nuvem-dev/
