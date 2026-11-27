@@ -972,11 +972,33 @@ function drawTidyDesk(i,o,gy){
     else{var cf=themeCfg(),ds=cf.deco.slice(0,2);
       ds.forEach(function(d,k){var x=cx-.6+k*1.2,y=gy+.5;deskTop(x,y,.5,function(){DECO[d[0]](x,y,typeof d[2]==="string"?d[2]:1)})})}
     return}
-  box(cx-.1,gy+.62,.2,.14,4,26,"#2a2f3e");box(cx-.55,gy+.72,1.1,.1,24,30,"#1f2433");
-  var e=P(cx,gy+.82,52);c.fillStyle="#12161f";c.fillRect(e[0]-3,e[1]-2,6,3);
-  box(cx-.45,gy+.28,.9,.28,2,26,"#cfd5e6");
-  box(cx-1.05,gy+.18,.5,.45,9,26,"#cfc9b4");box(cx-1.05,gy+.18,.5,.45,9,35,"#e2dcc6");box(cx-.98,gy+.58,.36,.03,3,29,"#4aa3ff");
-  var cc=P(cx+.88,gy+.45,26);c.strokeStyle="#2a2f44";c.lineWidth=2;c.beginPath();c.ellipse(cc[0],cc[1],8,4,0,0,6.28);c.stroke();c.beginPath();c.ellipse(cc[0],cc[1]-1,5,2.5,0,0,6.28);c.stroke()}
+  drawEquipDesk(i,cx,gy)}
+/* mesa vaga em dia comum: bancada de equipamentos eletrônicos; o sortimento muda de um dia para o outro (igual em todas as telas) */
+function hash32(t){var h=2166136261;for(var k=0;k<t.length;k++){h^=t.charCodeAt(k);h=Math.imul(h,16777619)}return h>>>0}
+var EQ={
+  torre:function(x,y){box(x,y,.34,.5,26,26,"#2b3042");box(x+.04,y+.46,.26,.04,18,28,"#161a26");var l=P(x+.17,y+.5,48);cx2.fillStyle=Math.sin(time*3+x*9)>0?"#4aff9a":"#16301f";cx2.fillRect(l[0]-1,l[1]-1,3,2)},
+  monitor:function(x,y){box(x+.12,y+.2,.2,.14,4,26,"#2a2f3e");box(x-.1,y+.3,.62,.08,22,30,"#1f2433");var e=P(x+.21,y+.38,44);cx2.fillStyle="#12161f";cx2.fillRect(e[0]-4,e[1]-3,8,5)},
+  notebook:function(x,y){box(x,y+.1,.6,.42,2,26,"#9aa3b8");box(x+.02,y+.1,.56,.05,20,28,"#1b2236");var e=P(x+.3,y+.15,40);cx2.fillStyle="#59a5ff";cx2.fillRect(e[0]-6,e[1]-3,12,5)},
+  impressora:function(x,y){box(x,y+.08,.72,.55,12,26,"#d8dde8");box(x+.05,y+.12,.62,.2,2,38,"#aab2c4");box(x+.1,y+.55,.5,.1,1,28,"#f4f4f8");var l=P(x+.62,y+.62,34);cx2.fillStyle=Math.sin(time*4+y*7)>0?"#4aa3ff":"#17304a";cx2.fillRect(l[0]-1,l[1]-1,3,2)},
+  telefone:function(x,y){box(x+.05,y+.2,.5,.34,5,26,"#2a2f44");box(x+.07,y+.15,.46,.1,3,31,"#1b1f2b");box(x+.1,y+.32,.3,.14,1,31,"#4aa3ff");var l=P(x+.48,y+.5,32);cx2.fillStyle=Math.sin(time*6+x*5)>0?"#ff4b4b":"#4a1a1a";cx2.fillRect(l[0]-1,l[1]-1,3,2)},
+  switch:function(x,y){box(x,y+.2,.7,.3,4,26,"#3a4258");for(var k=0;k<5;k++){var l=P(x+.08+k*.12,y+.5,29);cx2.fillStyle=Math.sin(time*5+k*1.7+x*3)>-.2?"#4aff9a":"#16301f";cx2.fillRect(l[0]-1,l[1]-1,2,2)}},
+  nobreak:function(x,y){box(x+.05,y+.15,.4,.45,16,26,"#1b1f2b");var l=P(x+.25,y+.6,38);cx2.fillStyle="#4aff9a";cx2.fillRect(l[0]-1,l[1]-1,3,2)},
+  caixas:function(x,y){box(x,y+.1,.55,.45,10,26,"#c99a68");box(x+.04,y+.14,.46,.38,8,36,"#d8aa78");box(x+.1,y+.5,.3,.03,4,28,"#fff")},
+  teclados:function(x,y){box(x,y+.1,.8,.28,2,26,"#cfd5e6");box(x+.04,y+.14,.8,.28,2,28,"#b8bfd4");box(x+.7,y+.5,.12,.18,2,26,"#7a8aa8")},
+  hds:function(x,y){box(x+.05,y+.2,.3,.4,5,26,"#7a8aa8");box(x+.12,y+.26,.3,.4,5,31,"#9aa3b8");box(x+.3,y+.1,.3,.4,5,26,"#2a2f44")},
+  tablet:function(x,y){box(x+.05,y+.2,.45,.32,1,26,"#1b2236");box(x+.08,y+.23,.39,.26,1,27,"#59a5ff")},
+  headset:function(x,y){var a=P(x+.25,y+.4,28),c=cx2;c.strokeStyle="#2a2f44";c.lineWidth=3;c.beginPath();c.arc(a[0],a[1]-8,9,Math.PI,0);c.stroke();c.fillStyle="#1b1f2b";c.fillRect(a[0]-12,a[1]-9,5,8);c.fillRect(a[0]+7,a[1]-9,5,8)},
+  webcam:function(x,y){box(x+.15,y+.3,.12,.12,3,26,"#1b1f2b");box(x+.12,y+.28,.18,.1,5,29,"#2a2f44");box(x+.5,y+.2,.3,.3,3,26,"#cfc9b4")},
+  roteador:function(x,y){box(x+.05,y+.25,.5,.3,3,26,"#e8e8f0");var a=P(x+.15,y+.3,29),b=P(x+.45,y+.3,29),c=cx2;c.strokeStyle="#e8e8f0";c.lineWidth=2;c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(a[0]-2,a[1]-14);c.moveTo(b[0],b[1]);c.lineTo(b[0]+2,b[1]-14);c.stroke()},
+  projetor:function(x,y){box(x,y+.15,.6,.45,8,26,"#e2dcc6");var l=P(x+.12,y+.6,31);cx2.fillStyle="#9fd3ff";cx2.beginPath();cx2.arc(l[0],l[1],4,0,6.28);cx2.fill()}
+};
+var EQN=Object.keys(EQ);
+function drawEquipDesk(i,cx,gy){
+  var r=mkRng(hash32(dayKey()+"|"+i)),pool=EQN.slice(),sl=[cx-1.1,cx-.4,cx+.35],c=cx2,k,pick=[];
+  for(k=0;k<3;k++){var j=Math.floor(r()*pool.length);pick.push(pool.splice(j,1)[0])}
+  pick.forEach(function(n,k){EQ[n](sl[k],gy+.05)});
+  var extra=pool[Math.floor(r()*pool.length)];if(r()<.7)EQ[extra](cx+1.05-.5,gy+.55);
+  c.lineWidth=2;["#ff5a5a","#4aa3ff","#ffd24a"].forEach(function(col,k){if(r()<.55){var a=P(cx-.6+k*.5,gy+.85,27),b=P(cx-.2+k*.5,gy+.95,27);c.strokeStyle=col;c.beginPath();c.moveTo(a[0],a[1]);c.quadraticCurveTo((a[0]+b[0])/2+8,a[1]+8,b[0],b[1]);c.stroke()}})}
 function drawDesk(i,h){
   var o=deskOf(i),gx=o.cx-1.2,gy=DESK_ROW[o.row];
   box(gx,gy,2.4,1.0,26,0,"#b88a5a");
