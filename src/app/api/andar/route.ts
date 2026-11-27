@@ -13,6 +13,7 @@
 
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { getCloudStore, PreconditionFailed } from "@/server/cloudStore";
+import { readXlsx, serialToBr } from "@/server/xlsx";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -314,19 +315,66 @@ export async function POST(req: Request): Promise<Response> {
       });
     }
 
+    if (a === "planilha") {
+      /* Só lê o arquivo e devolve as linhas (código, status, atendente, datas); quem decide é o administrador na tela. */
+      const raw = String(b.b64 ?? "");
+      if (raw.length < 50 || raw.length > 4_000_000) throw new Fail(400, "Arquivo vazio ou grande demais.");
+      let table: string[][];
+      try { table = readXlsx(Buffer.from(raw, "base64")); } catch { throw new Fail(400, "Não consegui ler esse arquivo. Salve a planilha como .xlsx ou .csv."); }
+      const norm = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+      const hi = table.findIndex((r) => r.some((c) => norm(c) === "codigo") && r.some((c) => norm(c) === "status"));
+      if (hi < 0) throw new Fail(400, "Não encontrei as colunas “Código” e “Status” na primeira linha.");
+      const hd = (table[hi] ?? []).map(norm);
+      const col = (re: RegExp) => hd.findIndex((c) => re.test(c));
+      const ic = col(/^codigo$/), is = col(/^status$/), ia = col(/^atendente$/), ib = col(/abertura/), ie = col(/fechamento/);
+      const dt = (v: string) => (/^\d+(\.\d+)?$/.test(v) && Number(v) > 30000 ? serialToBr(Number(v)) : v);
+      const rows = table.slice(hi + 1).map((r) => ({
+        num: String(r[ic] ?? "").replace(/\.0+$/, "").trim().slice(0, 20),
+        status: String(r[is] ?? "").trim().slice(0, 30),
+        att: ia >= 0 ? String(r[ia] ?? "").trim().slice(0, 80) : "",
+        ab: ib >= 0 ? dt(String(r[ib] ?? "")).slice(0, 30) : "",
+        fe: ie >= 0 ? dt(String(r[ie] ?? "")).slice(0, 30) : "",
+      })).filter((r) => r.num);
+      return json(200, { rows: rows.slice(0, 1500) });
+    }
+
     if (a === "relatorio") {
-      const add = Array.isArray(b.add) ? (b.add as { num?: unknown; u?: unknown }[]).slice(0, 300) : [];
+      type AddIt = { num?: unknown; u?: unknown; ts?: unknown; rj?: unknown };
+      const add = Array.isArray(b.add) ? (b.add as AddIt[]).slice(0, 300) : [];
       const remove = Array.isArray(b.remove) ? (b.remove as unknown[]).map((x) => String(x)).slice(0, 300) : [];
+      const fix = Array.isArray(b.fix) ? (b.fix as unknown[]).map((x) => String(x)).slice(0, 300) : [];
+      const rej = Array.isArray(b.rej) ? (b.rej as unknown[]).map((x) => String(x)).slice(0, 300) : [];
       return await run((doc) => {
-        const wk = weekKey(), dk = dayKey();
-        let added = 0, removed = 0;
+        const wk = weekKey();
+        let added = 0, removed = 0, fixed = 0, rejected = 0;
+        const now = Date.now();
         for (const it of add) {
           const num = String(it.num ?? "").trim().slice(0, 20), login = String(it.u ?? "");
           const owner = doc.users.find((x) => x.u === login);
           if (!owner || !NUM_RE.test(num)) continue;
           if (doc.tickets.some((t) => t.wk === wk && t.num.toLowerCase() === num.toLowerCase())) continue;
-          doc.tickets.push({ id: "t" + randomBytes(5).toString("hex"), num, u: owner.u, name: owner.name, by: "relatório", ts: Date.now(), dk, wk });
+          /* usa a data de fechamento do relatório (se vier e for desta semana), para o "hoje" ficar certo */
+          let ts = now, dk = dayKey();
+          const given = Number(it.ts);
+          if (Number.isFinite(given) && given > 0 && given <= now) {
+            const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(new Date(given));
+            const g = (t: string) => Number(p.find((x) => x.type === t)!.value);
+            const d = new Date(g("year"), g("month") - 1, g("day"));
+            d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+            if (d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate() === wk) { ts = given; dk = g("year") + "-" + g("month") + "-" + g("day"); }
+          }
+          const t: Ticket = { id: "t" + randomBytes(5).toString("hex"), num, u: owner.u, name: owner.name, by: "relatório", ts, dk, wk };
+          if (it.rj) t.rj = now;
+          doc.tickets.push(t);
           added++;
+        }
+        for (const id of fix) {
+          const t = doc.tickets.find((x) => x.id === id);
+          if (t && t.rj && !t.fixed) { t.fixed = now; fixed++; }
+        }
+        for (const id of rej) {
+          const t = doc.tickets.find((x) => x.id === id);
+          if (t && !(t.rj && !t.fixed)) { t.rj = now; delete t.fixed; rejected++; }
         }
         const byUser: Record<string, string[]> = {};
         for (const id of remove) {
@@ -337,7 +385,7 @@ export async function POST(req: Request): Promise<Response> {
           removed++;
         }
         Object.keys(byUser).forEach((login) => pushEvent(doc, "auditoria", login, byUser[login]));
-        return { added, removed };
+        return { added, removed, fixed, rejected };
       });
     }
 

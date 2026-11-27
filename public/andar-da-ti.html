@@ -1285,7 +1285,7 @@ function update(dt){
       if(h.mode!==desired){
         var prev=h.mode;h.mode=desired;h.satK="type";h.satT=2.5;
         if(prev&&!h.fire){if(desired==="idle"&&prev==="sleep")setReact(h,"wake");else if(desired==="work")setReact(h,"idea");logIt("<b>"+esc(h.name)+"</b> "+TL[desired]+".")}
-        if(away)h.standT=prev?.9:0;
+        if(away){h.standT=prev?(h.stag||.9):0;h.stag=0}
       }
       if(away){
         if(need){
@@ -1526,7 +1526,7 @@ function overlay(h){
     c.strokeStyle="rgba(108,196,255,"+(.6+Math.sin(time*5)*.3)+")";c.lineWidth=3;c.beginPath();c.ellipse(b[0],b[1]+2,22,10,0,0,6.28);c.stroke()}
   c.save();c.translate(x0,y0);c.scale(LS,LS);c.translate(-x0,-y0);
   // etiqueta: estado + nome + hoje
-  var st=STATE[h.mode||"sleep"],txt=h.name+" · "+h.today,fs=13;
+  var st=STATE[h.mode||"sleep"],txt=h.name,fs=13;
   c.font="800 "+fs+"px Trebuchet MS,sans-serif";var w=c.measureText(txt).width+34;
   var lx=Math.round(x0-w/2),ly=Math.round(y0-22-(isRoyal(h)?16:0));
   c.fillStyle="rgba(10,14,32,.88)";rr(lx,ly,w,22,11);c.fill();c.strokeStyle=SHIRTS[h.desk%8];c.lineWidth=2;c.stroke();
@@ -1695,22 +1695,33 @@ function applyState(st){
   if(cur){var me=userByLogin(cur.u);if(!me){forceOut();ch=true}else if(me.name!==cur.name||me.role!==cur.role){cur.name=me.name;cur.role=me.role;storeSess();renderAcct()}}
   var T=(st.tickets||[]).filter(function(t){return t.wk===wk});
   S.tickets=T;
-  var cnt={},cntD={},tms={},nw={};
+  var cnt={},cntD={},tms={},nw={},totNew=0,bestU=null,bn=0,stg=0;
   T.forEach(function(t){if(t.rj&&!t.fixed)return; /* chamado rejeitado não conta até ser concluído de novo */
     cnt[t.u]=(cnt[t.u]||0)+1;if(t.dk===dk){cntD[t.u]=(cntD[t.u]||0)+1;(tms[t.u]=tms[t.u]||[]).push(t.ts)}
     if(synced&&!seenT[t.id])nw[t.u]=(nw[t.u]||0)+1});
+  for(var kk in nw){totNew+=nw[kk];if(nw[kk]>bn){bn=nw[kk];bestU=kk}}
+  var bulk=totNew>3; /* muitos chamados de uma vez (relatório): só um personagem comemora, os outros mudam de estado devagar e em fila */
+  if(bulk)logIt("Relatório recebido: "+totNew+" chamados novos entraram no ranking.");
   USERS.forEach(function(u){var h=heroOfUser(u);if(!h)return;
     var w=cnt[u.u]||0,d=cntD[u.u]||0,n=nw[u.u]||0;
-    if(n){h.week=Math.max(0,w-n);h.today=Math.max(0,d-n);ticket(h.id,n)}
+    if(n&&!bulk){h.week=Math.max(0,w-n);h.today=Math.max(0,d-n);ticket(h.id,n)}
+    else if(n&&bulk){if(u.u===bestU){h.week=Math.max(0,w-1);h.today=Math.max(0,d-1);ticket(h.id,1)}
+      h.stag=4+stg*9+Math.random()*5;h.sayNext=6+stg*7+Math.random()*5;stg++}
     if(h.week!==w||h.today!==d){h.week=w;h.today=d;ch=true}
     var tt=(tms[u.u]||[]).slice().sort(function(a,b){return a-b});if(h.times.length!==tt.length)h.times=tt});
+  var newRj=T.filter(function(t){return t.rj&&!t.fixed&&!rjSeen[t.id]}).length,rjAnim=0;
   T.forEach(function(t){seenT[t.id]=1;var hh=heroOfUser(userByLogin(t.u));if(!hh)return;
-    if(t.rj&&!t.fixed&&!rjSeen[t.id]){rjSeen[t.id]=1;if(synced)reject(hh.id,true);else{hh.fire=1;hh.extT=null}}
+    if(t.rj&&!t.fixed&&!rjSeen[t.id]){rjSeen[t.id]=1;if(synced&&(newRj<=2||rjAnim++<1))reject(hh.id,true);else{hh.fire=1;hh.extT=null;hh.sayNext=5+Math.random()*25}}
     if(t.fixed&&!fixSeen[t.id]){fixSeen[t.id]=1;rjSeen[t.id]=1;
       var still=T.some(function(x){return x.u===t.u&&x.rj&&!x.fixed});if(!still&&synced)extinguish(hh);else if(!still&&hh.fire===1)hh.fire=0}});
+  var aud=[];
   (st.events||[]).forEach(function(e){if(seenEv[e.id])return;seenEv[e.id]=1;if(!synced)return;
     var hh=heroOfUser(userByLogin(e.u));if(!hh)return;
-    if(e.type==="chamar")callThiagoScene(hh);else if(e.type==="auditoria")TH.q.push({type:"audit",id:hh.id,nums:e.nums||[]})});
+    if(e.type==="chamar")callThiagoScene(hh);else if(e.type==="auditoria")aud.push({h:hh,nums:e.nums||[]})});
+  if(aud.length){ /* o Thiago cobra uma pessoa por vez: vem só para quem teve mais chamados fora do relatório */
+    aud.sort(function(a,b){return b.nums.length-a.nums.length});
+    TH.q.push({type:"audit",id:aud[0].h.id,nums:aud[0].nums});
+    aud.slice(1).forEach(function(x){logIt("<b>"+esc(x.h.name)+"</b> teve "+x.nums.length+" chamado"+(x.nums.length>1?"s":"")+" fora do relatório removido"+(x.nums.length>1?"s":"")+".")})}
   synced=true;
   if(ch){save();refresh()}
 }
@@ -1816,44 +1827,81 @@ function callThiagoScene(h){
 /* ---- Relatório do sistema de chamados ---- */
 function nrm(t){t=String(t||"");try{t=t.normalize("NFD").replace(/[̀-ͯ]/g,"")}catch(e){}return t.toLowerCase()}
 function nnum(n){return String(n||"").replace(/^#/,"").toLowerCase()}
-function parseReport(txt){
+function splitRow(ln,sep){var o=[],c="",q=false;for(var i=0;i<ln.length;i++){var ch=ln.charAt(i);if(ch==='"'){if(q&&ln.charAt(i+1)==='"'){c+='"';i++}else q=!q}else if(ch===sep&&!q){o.push(c);c=""}else c+=ch}o.push(c);return o}
+function colOf(hd,re){for(var i=0;i<hd.length;i++)if(re.test(hd[i]))return i;return -1}
+function stOf(t){t=nrm(t);if(/rejeit|recus|reprov|devolv/.test(t))return"rj";if(/resolv|fechad|conclu|finaliz/.test(t))return"ok";return"other"}
+function firstName(t){return nrm(t).trim().split(/\s+/)[0]||""}
+function userByFirst(att){var f=firstName(att),r=null;if(!f)return null;USERS.forEach(function(u){if(!r&&(firstName(u.name)===f||nrm(u.u)===f))r=u});return r}
+function brTs(t){var m=String(t||"").match(/(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);if(!m)return 0;return Date.UTC(+m[3],+m[2]-1,+m[1],(+m[4]||0)+3,+m[5]||0,+m[6]||0)}
+function weekOfTs(ts){var d=new Date(ts),k=(d.getDay()+6)%7;d.setDate(d.getDate()-k);return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
+/* tabela em texto/CSV com cabeçalho (Código, Status, Atendente...) -> linhas {num,status,att,ab,fe} */
+function parseTable(txt){
+  var lines=txt.split(/\r?\n/).filter(function(l){return l.trim()});if(lines.length<2)return null;
+  var seps=[";","\t",","],sep=null;seps.forEach(function(x){if(!sep&&lines[0].split(x).length>2)sep=x});if(!sep)return null;
+  var hd=splitRow(lines[0],sep).map(nrm),ic=colOf(hd,/^codigo$/),is=colOf(hd,/^status$/);if(ic<0||is<0)return null;
+  var ia=colOf(hd,/^atendente$/),ib=colOf(hd,/abertura/),ie=colOf(hd,/fechamento/);
+  return lines.slice(1).map(function(l){var c=splitRow(l,sep);return {num:String(c[ic]||"").replace(/\.0+$/,"").trim(),status:c[is]||"",att:ia>=0?c[ia]||"":"",ab:ib>=0?c[ib]||"":"",fe:ie>=0?c[ie]||"":""}}).filter(function(r){return r.num})}
+/* texto solto (sem cabeçalho): procura número e nome; considera que o chamado está fechado */
+function parseLoose(txt){
   var rows=[],seen={};
   txt.split(/\r?\n/).forEach(function(ln){
     if(!ln.trim())return;
     var clean=ln.replace(/\d{1,2}\/\d{1,2}\/\d{2,4}/g," ").replace(/\d{4}-\d{2}-\d{2}/g," ").replace(/\d{1,2}:\d{2}(:\d{2})?/g," ");
     var m=clean.match(/(?:^|[^A-Za-z0-9])([A-Za-z]{1,5}[-#]?\d{3,}|#?\d{3,})(?![A-Za-z0-9])/);
-    if(!m)return;
-    var num=m[1].replace(/^#/,"");if(seen[nnum(num)])return;seen[nnum(num)]=1;
-    var nl=" "+nrm(ln).replace(/[^a-z0-9]+/g," ")+" ",u=null;
-    USERS.forEach(function(x){var a=" "+nrm(x.name).replace(/[^a-z0-9]+/g," ").trim()+" ",b=" "+nrm(x.u).replace(/[^a-z0-9]+/g," ").trim()+" ";if(!u&&(nl.indexOf(a)>=0||nl.indexOf(b)>=0))u=x});
-    rows.push({num:num,u:u?u.u:null,name:u?u.name:null,line:ln.trim().slice(0,70)})});
+    if(!m)return;var num=m[1].replace(/^#/,"");if(seen[nnum(num)])return;seen[nnum(num)]=1;
+    var nl=" "+nrm(ln).replace(/[^a-z0-9]+/g," ")+" ",att="";
+    USERS.forEach(function(x){if(att)return;var a=" "+firstName(x.name)+" ";if(nl.indexOf(a)>=0)att=x.name});
+    rows.push({num:num,status:"Fechado",att:att,ab:"",fe:""})});
   return rows}
+function readRows(raw){return raw.map(function(r){var u=userByFirst(r.att),ts=brTs(r.fe)||brTs(r.ab);return {num:r.num,st:stOf(r.status),status:r.status,att:r.att,u:u?u.u:null,name:u?u.name:null,ts:ts}})}
+function b64OfBuffer(buf){var a=new Uint8Array(buf),s="",i;for(i=0;i<a.length;i+=8192)s+=String.fromCharCode.apply(null,a.subarray(i,i+8192));return btoa(s)}
 function reportModal(){
-  openModal('<h2>Importar relatório de chamados</h2><p class="h">Cole o texto do relatório do sistema de chamados (ou escolha um arquivo .csv ou .txt). Cada linha precisa ter o número do chamado e o nome de quem o fechou. Antes de aplicar, você confere o que será adicionado e o que será removido.</p>'+
-   '<label>Relatório<textarea id="rtx" rows="6" placeholder="12345;Daniel;Fechado&#10;12346;David;Fechado"></textarea></label>'+
-   '<label>ou arquivo<input id="rfile" type="file" accept=".csv,.txt,text/csv,text/plain"></label><div class="mmsg" id="mmsg"></div>'+
+  openModal('<h2>Importar relatório de chamados</h2><p class="h">Escolha a planilha do sistema de chamados (.xlsx ou .csv) ou cole o texto. Só importam o <b>código</b>, o <b>status</b> (resolvido/fechado vale como feito, rejeitado acende o fogo) e o <b>atendente</b> (pelo primeiro nome). Antes de aplicar, você confere tudo.</p>'+
+   '<label>Arquivo<input id="rfile" type="file" accept=".xlsx,.csv,.txt,text/csv,text/plain"></label>'+
+   '<label>ou cole o relatório<textarea id="rtx" rows="4" placeholder="Código;Status;Atendente&#10;342866;FECHADO;Samuel Franco Alves"></textarea></label><div class="mmsg" id="mmsg"></div>'+
    '<div id="rres"></div><div class="fl"><button class="btn" id="rgo">Analisar</button><button class="btn g" id="rcx">Fechar</button></div>',true);
+  var raw=null;
   $("rcx").onclick=closeModal;
-  $("rfile").onchange=function(){var f=this.files&&this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){$("rtx").value=String(r.result||"")};r.readAsText(f)};
+  $("rfile").onchange=function(){var f=this.files&&this.files[0];raw=null;if(!f)return;
+    if(/\.xlsx$/i.test(f.name)){msg("Lendo a planilha…",true);var r=new FileReader();r.onload=function(){
+        call({a:"planilha",b64:b64OfBuffer(r.result)},function(st,j){if(st!==200)return msg(j.error||"Não foi possível ler a planilha.");raw=j.rows||[];msg("Planilha lida: "+raw.length+" chamados. Clique em Analisar.",true)})};r.readAsArrayBuffer(f)}
+    else{var r2=new FileReader();r2.onload=function(){$("rtx").value=String(r2.result||"")};r2.readAsText(f)}};
   $("rgo").onclick=function(){
-    var rows=parseReport($("rtx").value);
-    if(!rows.length)return msg("Não encontrei números de chamado. Confira o texto ou use um arquivo .csv.");
-    var inRep={},users={};rows.forEach(function(r){inRep[nnum(r.num)]=1;if(r.u)users[r.u]=1});
-    var have={};S.tickets.forEach(function(t){have[nnum(t.num)]=1});
-    var add=rows.filter(function(r){return r.u&&!have[nnum(r.num)]}),skip=rows.filter(function(r){return !r.u});
-    var miss=S.tickets.filter(function(t){return t.by!=="simulação"&&!inRep[nnum(t.num)]});
-    var h='<h2 style="font-size:17px;margin-top:12px">Encontrados no relatório: '+rows.length+'</h2><p class="h">Já estão no jogo: '+(rows.length-add.length-skip.length)+(skip.length?' · sem nome reconhecido (ignorados): '+skip.length:'')+'</p>';
-    h+='<h2 style="font-size:16px;margin-top:10px">Adicionar ao jogo ('+add.length+')</h2>'+(add.length?add.map(function(r,i){return '<label class="ck"><input type="checkbox" class="cadd" data-i="'+i+'" checked> #'+esc(r.num)+' · '+esc(r.name)+'</label>'}).join(""):'<p class="h">Nada novo para adicionar.</p>');
-    h+='<h2 style="font-size:16px;margin-top:10px">No jogo, mas fora do relatório ('+miss.length+')</h2>'+(miss.length?'<p class="h">O Thiago chama a pessoa para a sala de reunião e remove o chamado.</p>'+miss.map(function(t,i){var ok=!!users[t.u];return '<label class="ck"><input type="checkbox" class="cdel" data-i="'+i+'"'+(ok?' checked':'')+'> #'+esc(t.num)+' · '+esc(t.name)+(ok?'':' <small style="color:#9fb0d6">(a pessoa não aparece no relatório)</small>')+'</label>'}).join(""):'<p class="h">Todos os chamados do jogo estão no relatório.</p>');
+    var data=raw;if(!data){var t=$("rtx").value;data=parseTable(t)||parseLoose(t)}
+    if(!data||!data.length)return msg("Não encontrei chamados. Use a planilha com as colunas Código, Status e Atendente.");
+    var wk=weekKey(),rows=readRows(data),seenN={},list=[];
+    rows.forEach(function(r){if(seenN[nnum(r.num)])return;seenN[nnum(r.num)]=1;list.push(r)});
+    var byNum={};S.tickets.forEach(function(t){byNum[nnum(t.num)]=t});
+    var addOk=[],addRj=[],fixL=[],rejL=[],noUser={},old=0,pend=0,keep={};
+    list.forEach(function(r){
+      if(r.ts&&weekOfTs(r.ts)!==wk){old++;return}
+      if(r.st==="other"){pend++;return}
+      if(!r.u){noUser[r.att||"(sem atendente)"]=(noUser[r.att||"(sem atendente)"]||0)+1;return}
+      var g=byNum[nnum(r.num)];keep[nnum(r.num)]=1;
+      if(!g){(r.st==="rj"?addRj:addOk).push(r)}
+      else{var gr=g.rj&&!g.fixed;if(r.st==="rj"&&!gr)rejL.push({r:r,t:g});else if(r.st==="ok"&&gr)fixL.push({r:r,t:g})}});
+    var miss=S.tickets.filter(function(t){return t.by!=="simulação"&&!keep[nnum(t.num)]});
+    var nu=Object.keys(noUser).map(function(k){return k+" ("+noUser[k]+")"}).join(", ");
+    function ck(cls,i,txt){return '<label class="ck"><input type="checkbox" class="'+cls+'" data-i="'+i+'" checked> '+txt+'</label>'}
+    function sec(t,n,body,hint){return '<h2 style="font-size:16px;margin-top:12px">'+t+' ('+n+')</h2>'+(n?(hint?'<p class="h">'+hint+'</p>':'')+body:'<p class="h">Nada aqui.</p>')}
+    var h='<h2 style="font-size:17px;margin-top:12px">Relatório: '+list.length+' chamados</h2><p class="h">'+(pend?pend+' em andamento (ainda não contam) · ':'')+(old?old+' de outras semanas (ignorados) · ':'')+(nu?'sem colaborador no jogo: '+esc(nu)+' · ':'')+'já conferem com o jogo: '+(list.length-addOk.length-addRj.length-fixL.length-rejL.length-pend-old-Object.keys(noUser).reduce(function(a,k){return a+noUser[k]},0))+'</p>';
+    h+=sec("Adicionar como feitos",addOk.length,addOk.map(function(r,i){return ck("cadd",i,"#"+esc(r.num)+" · "+esc(r.name))}).join(""));
+    h+=sec("Adicionar como rejeitados",addRj.length,addRj.map(function(r,i){return ck("crj",i,"#"+esc(r.num)+" · "+esc(r.name)+" 🔥")}).join(""),"O computador da pessoa pega fogo até ela concluir de novo.");
+    h+=sec("Rejeitados no sistema",rejL.length,rejL.map(function(x,i){return ck("crej",i,"#"+esc(x.t.num)+" · "+esc(x.t.name))}).join(""),"Estão como feitos no jogo, mas o relatório mostra rejeitado.");
+    h+=sec("Voltaram a concluído",fixL.length,fixL.map(function(x,i){return ck("cfix",i,"#"+esc(x.t.num)+" · "+esc(x.t.name))}).join(""),"Estavam rejeitados no jogo e o relatório mostra resolvido ou fechado: o fogo apaga.");
+    h+=sec("No jogo, mas fora do relatório",miss.length,miss.map(function(t,i){return ck("cdel",i,"#"+esc(t.num)+" · "+esc(t.name))}).join(""),"O Thiago chama a pessoa para a sala de reunião e remove. Se vários colaboradores forem afetados, ele cobra um de cada vez, começando por quem teve mais.");
     $("rres").innerHTML=h+'<div class="fl"><button class="btn" id="rapply">Aplicar</button></div>';
+    function picked(cls){var o=[];Array.prototype.forEach.call(document.querySelectorAll("."+cls),function(c){if(c.checked)o.push(+c.getAttribute("data-i"))});return o}
     $("rapply").onclick=function(){
-      var a=[],d=[];Array.prototype.forEach.call(document.querySelectorAll(".cadd"),function(c){if(c.checked){var r=add[+c.getAttribute("data-i")];a.push({num:r.num,u:r.u})}});
-      Array.prototype.forEach.call(document.querySelectorAll(".cdel"),function(c){if(c.checked)d.push(miss[+c.getAttribute("data-i")].id)});
-      if(!a.length&&!d.length)return msg("Nada selecionado.");
-      if(d.length&&!confirm("Remover "+d.length+" chamado(s) do jogo? O Thiago vai cobrar as pessoas na sala de reunião."))return;
+      var add=[],fix=[],rej=[],del=[];
+      picked("cadd").forEach(function(i){var r=addOk[i];add.push({num:r.num,u:r.u,ts:r.ts||0})});
+      picked("crj").forEach(function(i){var r=addRj[i];add.push({num:r.num,u:r.u,ts:r.ts||0,rj:1})});
+      picked("cfix").forEach(function(i){fix.push(fixL[i].t.id)});picked("crej").forEach(function(i){rej.push(rejL[i].t.id)});picked("cdel").forEach(function(i){del.push(miss[i].id)});
+      if(!add.length&&!fix.length&&!rej.length&&!del.length)return msg("Nada selecionado.");
+      if(del.length&&!confirm("Remover "+del.length+" chamado(s) do jogo? O Thiago vai cobrar as pessoas na sala de reunião."))return;
       msg("Aplicando…",true);
-      call({a:"relatorio",add:a,remove:d},function(st,j){if(st!==200)return msg(j.error||"Não foi possível aplicar.");
-        var o=j.out||{};closeModal();logIt("Relatório aplicado: "+(o.added||0)+" adicionados e "+(o.removed||0)+" removidos.")})}}}
+      call({a:"relatorio",add:add,fix:fix,rej:rej,remove:del},function(st,j){if(st!==200)return msg(j.error||"Não foi possível aplicar.");
+        var o=j.out||{};closeModal();logIt("Relatório aplicado: "+(o.added||0)+" adicionados, "+(o.rejected||0)+" rejeitados, "+(o.fixed||0)+" refeitos e "+(o.removed||0)+" removidos.")})}}}
 function usersModal(m,ok){
   var rows=USERS.map(function(u,i){return '<div class="urow" data-i="'+i+'"><input type="text" class="un" value="'+esc(u.name)+'" maxlength="14" aria-label="Nome"><span class="ul">'+esc(u.u)+'</span>'+
     '<select class="ur" aria-label="Perfil"><option value="user"'+(u.role==="user"?" selected":"")+'>Comum</option><option value="admin"'+(u.role==="admin"?" selected":"")+'>Admin</option></select>'+

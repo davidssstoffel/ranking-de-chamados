@@ -12,7 +12,7 @@ medalhas, a coroa de sexta-feira e o chefe Thiago Morais fazem parte do jogo.
 
 - Quem não entrou só vê o jogo.
 - Usuário comum: registra chamado para si, rejeita e conclui de novo os chamados que estão no próprio nome, chama o Thiago e troca a própria senha.
-- Administradores: tudo isso e também rejeitar/excluir chamados, importar o relatório do sistema de chamados e gerenciar usuários.
+- Administradores: tudo isso e também rejeitar/excluir chamados, importar a planilha (.xlsx/.csv) do sistema de chamados (código, status e atendente pelo primeiro nome) e gerenciar usuários.
 - Contas iniciais (senha `123456`, a troca é pedida no primeiro acesso): david, taynara, daniel, gustavo, samuel.
 
 ## Temas de datas comemorativas
