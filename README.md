@@ -22,6 +22,18 @@ Ano Novo (1 a 6/1), Carnaval (sexta a quarta de cinzas), Páscoa (semana da Pás
 Festa Junina (resto de junho), Independência (1 a 7/9) e Black Friday (4 dias antes a 3 dias depois). As datas ficam em `themeAt` no jogo.
 No painel de testes (tecla `T`) há botões para forçar cada tema, simular uma data e chamar o Danilo (Batman, Superman, sem fantasia, por cada entrada) e o Igor.
 
+## Todas as telas mostram o mesmo quadro
+
+A animação não é sorteada em cada aparelho. Ela é calculada a partir de três coisas iguais para todos:
+
+- o relógio do servidor (cada tela mede a diferença para o relógio do próprio aparelho);
+- a "rodada" de 20 minutos (:00, :20 e :40), que define a semente dos sorteios e recomeça todo mundo sentado;
+- os chamados e eventos guardados no servidor (cada chamado tem o instante `at` em que chegou; a animação dele roda 6 s depois).
+
+Quem abre a tela no meio da rodada avança os passos que faltam de uma vez e cai exatamente no mesmo ponto das outras telas. No último minuto de cada rodada ninguém inicia atividade nova, para a virada passar despercebida. As telas consultam o servidor a cada 5 s; se um aviso chegar atrasado, a tela refaz a rodada e se ajusta sozinha.
+
+Os botões do painel de testes só mexem na tela em que foram clicados, até a próxima virada de rodada.
+
 ## Variáveis de ambiente
 
 Veja `.env.example`. `ANDAR_SECRET` e um Blob store privado conectado ao projeto são obrigatórios.

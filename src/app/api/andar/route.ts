@@ -24,7 +24,7 @@ const MAX_DESKS = 7;
 
 type Role = "admin" | "user";
 interface User { u: string; name: string; role: Role; desk: number; salt: string; h: string; must: boolean; medals?: number }
-interface Ticket { id: string; num: string; u: string; name: string; by: string; ts: number; dk: string; wk: string; rj?: number; fixed?: number }
+interface Ticket { id: string; num: string; u: string; name: string; by: string; ts: number; at?: number; dk: string; wk: string; rj?: number; fixed?: number }
 /** Acontecimentos que todos os aparelhos encenam (chamar o Thiago, auditoria do relatório). */
 interface Ev { id: string; type: "chamar" | "auditoria"; u: string; ts: number; nums?: string[] }
 interface Doc { v: 1; rev?: number; lastWk?: string; users: User[]; tickets: Ticket[]; events?: Ev[] }
@@ -95,6 +95,9 @@ function weekKey(): string {
   return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
 }
 
+/* quanto tempo os eventos ficam na lista (o painel reconstrói a rodada de 20 min a partir deles) */
+const EV_KEEP = 40 * 60000;
+
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 }
@@ -103,7 +106,7 @@ function publicState(doc: Doc) {
     users: doc.users.map((x) => ({ u: x.u, name: x.name, role: x.role, desk: x.desk, medals: x.medals || 0 })),
     tickets: doc.tickets,
     rev: doc.rev || 0,
-    events: (doc.events || []).filter((e) => e.ts > Date.now() - 10 * 60000),
+    events: (doc.events || []).filter((e) => e.ts > Date.now() - EV_KEEP),
     wk: weekKey(),
     dk: dayKey(),
     now: Date.now(),
@@ -137,7 +140,7 @@ function rollWeek(doc: Doc): boolean {
   return true;
 }
 function pushEvent(doc: Doc, type: Ev["type"], u: string, nums?: string[]) {
-  const evs = (doc.events || []).filter((e) => e.ts > Date.now() - 10 * 60000);
+  const evs = (doc.events || []).filter((e) => e.ts > Date.now() - EV_KEEP);
   evs.push({ id: "e" + randomBytes(5).toString("hex"), type, u, ts: Date.now(), nums });
   doc.events = evs;
 }
@@ -248,7 +251,7 @@ export async function POST(req: Request): Promise<Response> {
         const wk = weekKey();
         const dup = doc.tickets.find((t) => t.wk === wk && t.num.toLowerCase() === num.toLowerCase());
         if (dup) throw new Fail(409, "O chamado " + num + " já foi registrado por " + dup.name + ".");
-        const t: Ticket = { id: "t" + randomBytes(5).toString("hex"), num, u: owner.u, name: owner.name, by: self.u, ts: Date.now(), dk: dayKey(), wk };
+        const t: Ticket = { id: "t" + randomBytes(5).toString("hex"), num, u: owner.u, name: owner.name, by: self.u, ts: Date.now(), at: Date.now(), dk: dayKey(), wk };
         doc.tickets.push(t);
         return t;
       });
@@ -363,7 +366,7 @@ export async function POST(req: Request): Promise<Response> {
             d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
             if (d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate() === wk) { ts = given; dk = g("year") + "-" + g("month") + "-" + g("day"); }
           }
-          const t: Ticket = { id: "t" + randomBytes(5).toString("hex"), num, u: owner.u, name: owner.name, by: "relatório", ts, dk, wk };
+          const t: Ticket = { id: "t" + randomBytes(5).toString("hex"), num, u: owner.u, name: owner.name, by: "relatório", ts, at: now, dk, wk };
           if (it.rj) t.rj = now;
           doc.tickets.push(t);
           added++;
