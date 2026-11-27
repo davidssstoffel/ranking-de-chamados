@@ -42,6 +42,10 @@ body.mob .tabb[data-f="-1"]{display:none}
 #room.all #cv{position:relative;width:100%;height:auto}
 #room.all::-webkit-scrollbar{width:8px}#room.all::-webkit-scrollbar-thumb{background:#3b4a80;border-radius:4px}
 
+.tg{font-size:11px;font-weight:800;padding:1px 6px;border-radius:8px;margin-left:4px}.tg.red{background:#5a1a22;color:#ff9aa6}.tg.ok{background:#17402f;color:#8bf0c4}
+.ck{display:block;margin:5px 0;font-size:14px;color:#dfe8ff}.ck input{width:auto;margin-right:6px}
+#mbox textarea{width:100%;box-sizing:border-box;background:#0d1530;color:#e8eeff;border:1px solid #2c3b70;border-radius:8px;padding:8px;font:13px "Trebuchet MS",sans-serif;resize:vertical}
+.medal{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;margin-left:4px;border-radius:10px;background:radial-gradient(circle at 30% 30%,#fff3b0,#ffd24a 60%,#d9a21b);border:2px solid #b8860b;color:#5a3b00;font:900 12px/1 "Trebuchet MS",sans-serif;font-style:normal;vertical-align:1px}
 /* ----- lateral: ranking ----- */
 #side{position:absolute;left:968px;top:70px;width:296px;height:700px;padding:12px;display:flex;flex-direction:column}
 #side h2{font-size:20px;font-weight:900;color:var(--sun2);text-shadow:0 2px 0 #000;margin-bottom:8px}
@@ -150,6 +154,7 @@ body.mob #panel{width:100%}
     <div id="tabs" role="tablist"><button class="chip tabb on" data-f="-1">Tudo</button><button class="chip tabb" data-f="0">Rolar</button><button class="chip tabb" data-f="1">Informática</button><button class="chip tabb" data-f="3">Setores</button><button class="chip tabb" data-f="2">Lab + Bibl.</button></div>
     <span class="sp"></span>
     <span id="clock" class="tab"></span>
+    <button class="chip" id="bTix" title="Ver os chamados da semana">🧾 Chamados</button>
     <div id="acct"></div>
     <button class="chip" id="bFull" title="Tela cheia (tecla F)">⛶</button>
   </div>
@@ -189,6 +194,10 @@ body.mob #panel{width:100%}
     <button class="btn s g" id="thCong">Thiago: parabéns</button>
     <button class="btn s g" id="thCrown">Thiago: coroar</button>
     <button class="btn s g" id="thScold">Thiago: bronca</button>
+    <button class="btn s g" id="thMeet">Thiago: conversa</button>
+    <button class="btn s g" id="thAudit">Thiago: auditoria</button>
+    <button class="btn s g" id="camD">Visita: Danilo</button>
+    <button class="btn s g" id="camI">Visita: Igor</button>
     <button class="btn s g" id="restTeam">Restaurar equipe</button>
   </div>
   <label class="sw"><input type="checkbox" id="friT"> Simular sexta-feira (festa no cenário)</label>
@@ -217,9 +226,9 @@ var SAY={
   idle:["Cadê os chamados?","Será que a fila travou?","Vou ligar o PC... depois"],
   work:["Ligando o PC...","Carregando o sistema...","Login... senha... pronto"],
   type:["Chamado resolvido!","Mais um na fila","Quase lá!"],
-  phone:["TI, bom dia!","Já vou verificar pra você","Tenta reiniciar o computador","Vou abrir um chamado pra isso","Qual é o seu ramal?"],
+  phone:["Informática, bom dia!","TI, bom dia!","Já vou verificar pra você","Tenta reiniciar o computador","Abre um chamado!","Qual é o seu ramal?","Ok, já dou um pulo aí","Vish!","Estamos resolvendo"],
   msg:["Resetei a senha do João","Reiniciei o sistema","Alterei o e-mail da Marta","Liberei o acesso à pasta","Atualizei o antivírus"],
-  fire:["Alguém traz um extintor!","Socorro, meu PC!","Isso não era pra acontecer!"],
+  fire:["Rejeitaram meu chamado","O que eu fiz de errado?","Por que rejeitou?","Rejeita o chamado e não explica","Vou ter que ligar lá","Meu Deus!","Sabe por quê...? Sabe por que?"],
   help:["Orelhada!","O problema é entre a cadeira e o computador","Resolvido!","Tá cagando na sacola","Deixa que eu resolvo","Reinicia e reza"],
   thanks:["Valeu!","Funcionou!","Você salvou meu dia","Era só isso?"],
   coffee:["Hmm, café!","Agora sim!","Combustível!"],
@@ -252,6 +261,7 @@ function uid(){return "h"+Math.random().toString(36).slice(2,9)}
 function $(id){return document.getElementById(id)}
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function deskOf(i){return {cx:DESKX[i%4],row:i<4?0:1}}
+function extinguish(h){if(h&&h.fire===1){h.fire=2;h.extT=null;logIt("<b>"+esc(h.name)+"</b> resolveu o chamado rejeitado e vai apagar o incêndio.")}}
 function seatOf(d){var o=deskOf(d);return {x:o.cx,y:DESK_ROW[o.row]-0.7}}
 function freeDesk(){var u={};S.heroes.forEach(function(h){u[h.desk]=1});for(var i=0;i<7;i++)if(!u[i])return i;return -1}
 function mkHero(name,desk,today,week){
@@ -592,13 +602,17 @@ TASKS.push(
 PRN.length=1;TASKS.length=0; /* só a Sala da Informática (outros andares desativados) */
 var TRIPST={id:"trip",x:1.8,y:6.9,line:1,ax:1.8,face:1,act:"trip",kind:"stand",dur:0};
 var FLN={1:"Informática",2:"Lab + Biblioteca",3:"Setores"};
-var R=[],prnT=18,runT=3,ELV={};
+var R=[],prnT=420+Math.random()*420,runT=3,ELV={};
 function smallBubble(x0,y0,txt){var c=cx2;c.save();c.translate(x0,y0);c.scale(LS,LS);c.translate(-x0,-y0);c.font="800 13px Trebuchet MS,sans-serif";var bw=c.measureText(txt).width+20,bx=Math.round(x0-bw/2),by=y0-30;
   c.fillStyle="#fff";rr(bx,by,bw,26,9);c.fill();c.strokeStyle="#0a0f20";c.lineWidth=2;c.stroke();c.beginPath();c.moveTo(x0-5,by+26);c.lineTo(x0,by+33);c.lineTo(x0+5,by+26);c.closePath();c.fillStyle="#fff";c.fill();c.stroke();c.fillStyle="#17203a";c.textAlign="center";c.fillText(txt,x0,by+18);c.restore()}
 function prnUpdate(dt){
   prnT-=dt;
-  if(prnT<=0){prnT=40+Math.random()*40;var ok=PRN.filter(function(q){return !q.jam});if(ok.length&&PRN.length-ok.length<2&&S.heroes.length){var q=pick(ok);q.jam=true;q.jamT=0;logIt("A impressora da <b>"+q.nm+"</b> travou.")}}
-  PRN.forEach(function(q){if(q.jam){q.jamT+=dt;if(q.jamT>110){q.jam=false;logIt("A impressora da <b>"+q.nm+"</b> voltou sozinha.")}}});
+  /* A impressora trava raramente (a cada 15 a 30 min) e só quando alguém já fechou chamados o bastante para circular
+     pela sala e consertar. Ela só volta quando alguém conserta (ou, no pior caso, depois de 40 min). */
+  if(prnT<=0){prnT=900+Math.random()*900;var ok=PRN.filter(function(q){return !q.jam});
+    var can=S.heroes.some(function(h){return h.week>=6&&h.loc==="seat"&&h.fire!==1});
+    if(can&&ok.length&&S.heroes.length){var q=pick(ok);q.jam=true;q.jamT=0;logIt("A impressora da <b>"+q.nm+"</b> travou.")}}
+  PRN.forEach(function(q){if(q.jam){q.jamT+=dt;if(q.jamT>2400){q.jam=false;logIt("A impressora da <b>"+q.nm+"</b> voltou sozinha.")}}});
   runT-=dt;
   if(false&&runT<=0){runT=5+Math.random()*8;if(R.length<4){var pi=(Math.random()*PRN.length)|0,q=PRN[pi];if(!R.some(function(r){return r.pi===pi})){var full=[q.org||q.route[0]].concat(q.route.slice(1));R.push({pi:pi,i:10+((Math.random()*10)|0),path:full.slice(1),full:full,x:full[0][0],y:full[0][1],st:"go",t:0,walk:0,face:1,fx:1,say:null,sayT:0,paper:false});if(q.fl===1)ELV[1]=time+1.6}}}
   R=R.filter(function(r){var q=PRN[r.pi];
@@ -650,6 +664,73 @@ var TH={st:"off",x:1.8,y:6.9,path:[],walk:0,face:1,fx:1,bub:null,bubT:0,q:[],job
 var THFAKE={desk:0,walk:0,look:{skin:"#f3d8c2",hair:"#000",bald:true,shirt:"#1a2447",suit:true}};
 var MR={dx:15.8,iy:10.7,boss:[16.2,12.2],hero:[15.0,12.2]};
 function aq(x,y,w,d){box(x,y,w,d,14,0,"#3a4a7a");glass(x,y,w,d,14,60)}
+/* ============================== Visitas raras: Danilo e Igor ============================== */
+var CAM={st:"off",who:null,x:0,y:0,z:0,path:[],walk:0,face:1,fx:1,bub:null,bubT:0,t:0,step:0,say:0,alpha:1,costume:null,moving:false},camT=900+Math.random()*1200;
+function camSay(t,d){CAM.bub=t;CAM.bubT=d||2.4}
+function camPuff(){var p=P(CAM.x,CAM.y,CAM.z);for(var i=0;i<18;i++)sparks.push({x:p[0],y:p[1]-30,vx:(Math.random()-.5)*120,vy:-20-Math.random()*60,t:.6+Math.random()*.4,c:i%3?"#e8ecff":"#9aa6d0",g:30})}
+function camStart(who){
+  if(CAM.st!=="off")return false;
+  CAM.who=who;CAM.t=0;CAM.step=0;CAM.say=0;CAM.alpha=1;CAM.z=0;CAM.bub=null;CAM.walk=0;CAM.costume=null;CAM.face=1;CAM.fx=1;CAM.moving=true;
+  if(who==="igor"){
+    CAM.st="walk";CAM.x=1.8;CAM.y=6.9;CAM.path=[{x:5.75,y:6.9},{x:9.25,y:6.9},{x:12.75,y:6.9},{x:16.3,y:6.9}];ELV[1]=time+1.6;
+    logIt("<b>Igor</b> saiu do elevador e atravessou a sala falando algo sobre minhocas...");return true}
+  var r=Math.random(),spawn=r<.34?"elev":r<.67?"rack":"ladder",q=Math.random();
+  CAM.costume=q<.34?"batman":q<.67?"superman":null;
+  if(spawn==="elev"){CAM.st="walk";CAM.x=1.8;CAM.y=6.9;CAM.path=[{x:5.75,y:6.9}];ELV[1]=time+1.6}
+  else if(spawn==="rack"){CAM.st="walk";CAM.x=10.4;CAM.y=2.1;CAM.alpha=0;CAM.path=[{x:10.4,y:2.8},{x:9.25,y:2.8},{x:9.25,y:6.9}]}
+  else{CAM.st="drop";CAM.x=7.0;CAM.y=1.4;CAM.z=115;CAM.path=[{x:7.0,y:2.8},{x:5.75,y:2.8},{x:5.75,y:6.9}];CAM.moving=false}
+  logIt("Um visitante misterioso"+(CAM.costume==="batman"?" vestido de Batman":CAM.costume==="superman"?" vestido de Superman":"")+" apareceu na sala com um notebook...");
+  return true}
+function camGone(){camPuff();CAM.st="off";CAM.bub=null;CAM.moving=false;
+  if(CAM.who==="danilo")logIt("<b>Danilo</b> deu risada da equipe e sumiu.")}
+function camUpdate(dt){
+  if(CAM.bubT>0){CAM.bubT-=dt;if(CAM.bubT<=0)CAM.bub=null}
+  if(CAM.st==="off"){camT-=dt;
+    if(camT<=0){camT=1500+Math.random()*2100;var d=new Date(),hr=d.getHours();if(hr>=8&&hr<18&&d.getDay()>0&&d.getDay()<6&&S.heroes.length)camStart(Math.random()<.6?"danilo":"igor")}
+    return}
+  CAM.t+=dt;
+  if(CAM.st==="drop"){CAM.z=Math.max(0,CAM.z-dt*55);CAM.walk+=dt;if(CAM.z<=0){CAM.st="walk";CAM.moving=true}return}
+  if(CAM.alpha<1)CAM.alpha=Math.min(1,CAM.alpha+dt*1.6);
+  if(CAM.st==="walk"){
+    if(CAM.who==="igor"&&CAM.say<3&&CAM.t>.5+CAM.say*3){CAM.say++;camSay("minhoca",2.2)}
+    var n=CAM.path[0];
+    if(!n){if(CAM.who==="igor"){camGone()}else{CAM.st="laugh";CAM.t=0;CAM.step=0;CAM.moving=false;CAM.face=1;CAM.fx=1}return}
+    var dx=n.x-CAM.x,dy=n.y-CAM.y,d=Math.sqrt(dx*dx+dy*dy),sp=(CAM.who==="igor"?1.5:2.3)*dt;
+    if(d<=sp){CAM.x=n.x;CAM.y=n.y;CAM.path.shift()}else{CAM.x+=dx/d*sp;CAM.y+=dy/d*sp}
+    CAM.walk+=dt;CAM.face=(dx+dy)>=0?1:-1;CAM.fx=(dx-dy)>=0?1:-1;return}
+  if(CAM.st==="laugh"){
+    if(CAM.step===0){CAM.step=1;camSay("HA HA HA HA!",2.6)}
+    if(CAM.step===1&&CAM.t>2.7){CAM.step=2;camSay("Kkkkkkk!",2)}
+    if(CAM.t>4.8)camGone()}
+}
+function capeCam(x,y,col,front){var c=cx2,u=U;c.save();c.translate(Math.round(x),Math.round(y));var w=Math.sin(time*5)*u*.8;
+  px(-4.8*u+w,-12*u,9.6*u,11.5*u,col);px(-4.8*u+w,-2.2*u,9.6*u,1.4*u,"rgba(0,0,0,.25)");c.restore()}
+function drawCam(){
+  var p=P(CAM.x,CAM.y,CAM.z),c=cx2,u=U,front=CAM.face>0,who=CAM.who,cs=CAM.costume,lk;
+  if(who==="igor")lk={skin:"#ecc8a4",hair:"#000",bald:true,shirt:"#7a3b2e"};
+  else if(cs==="batman")lk={skin:"#d8a77a",hair:"#14141c",shirt:"#1c1c26"};
+  else if(cs==="superman")lk={skin:"#d8a77a",hair:"#0c0c12",shirt:"#1f4fd8"};
+  else lk={skin:"#d8a77a",hair:"#1c1410",shirt:"#59627a"};
+  var fk={desk:2,walk:CAM.walk,look:lk};
+  c.save();c.globalAlpha=CAM.alpha;
+  var capeCol=cs==="batman"?"#14141c":cs==="superman"?"#c81f35":null;
+  if(capeCol&&front)capeCam(p[0],p[1],capeCol);
+  var laugh=CAM.st==="laugh";
+  drawPerson(fk,p[0],p[1],{walk:CAM.moving,front:front,fx:CAM.fx,arms:CAM.z>0||laugh?"up":null,bounce:laugh,mouth:laugh?"open":null});
+  c.save();c.translate(Math.round(p[0]),Math.round(p[1]-(laugh?Math.abs(Math.sin(time*9))*7:0)));
+  if(who==="igor"){px(-4.8*u,-10*u,9.6*u,5.8*u,"#7a3b2e");px(-2*u,-9*u,4*u,.7*u,"rgba(255,255,255,.14)");px(-4.8*u,-5*u,9.6*u,.9*u,"#4a2219");
+    if(front)px(-3*u,-12.3*u,6*u,1.5*u,"#2a1a10")}
+  if(cs==="batman"){
+    px(-3*u,-17*u,6*u,2.4*u,"#14141c");px(-3*u,-19*u,1.2*u,2*u,"#14141c");px(1.8*u,-19*u,1.2*u,2*u,"#14141c");
+    if(front){px(-3*u,-14.6*u,.8*u,3*u,"#14141c");px(2.2*u,-14.6*u,.8*u,3*u,"#14141c");px(-1.6*u,-9.6*u,3.2*u,1.6*u,"#ffd24a")}
+    px(-3.5*u,-5.6*u,7*u,.8*u,"#ffd24a")}
+  if(cs==="superman"){px(-3.5*u,-5.6*u,7*u,1.4*u,"#c81f35");if(front){px(-1.7*u,-10.4*u,3.4*u,2.8*u,"#ffd24a");px(-.8*u,-9.9*u,1.6*u,1.6*u,"#c81f35");px(-.6*u,-17.4*u,1.2*u,1.2*u,"#0c0c12")}}
+  if(!front&&capeCol)px(-4.8*u,-12*u,9.6*u,11.5*u,capeCol);
+  // notebook na mão
+  var lx=(CAM.fx>0?5:-9)*u;px(lx,-6.5*u,5*u,.8*u,"#9aa3b8");px(lx+.4*u,-10.5*u,4.2*u,4*u,"#1b2236");px(lx+1*u,-9.7*u,3*u,2.4*u,"#59a5ff");
+  c.restore();c.restore();
+  drawTag(p[0],p[1]-17*u-6-(cs==="batman"?2*u:0),who==="igor"?"Igor":"Danilo",who==="igor"?"🐛":"😈",who==="igor"?"#c98b4a":"#b36bff",CAM.bub);
+}
 function roomObjs(objs){
   [[13.0,9.95,.08,2.95],[13.0,9.95,2.2,.08],[16.4,9.95,.5,.08],[16.85,9.95,.08,2.95]].forEach(function(r){objs.push({k:r[0]+r[2]+r[1]+r[3],f:function(){aq(r[0],r[1],r[2],r[3])}})});
   objs.push({k:13.0+3.9+12.9+.08,f:function(){aq(13.0,12.9,3.9,.08)}});objs.push({k:1500,f:roomSign});
@@ -657,6 +738,7 @@ function roomObjs(objs){
   objs.push({k:16.45+10.3+.5,f:function(){drawPlant(16.45,10.3)}});
   objs.push({k:13.3+12.1+.5,f:function(){drawPlant(13.3,12.1)}});
   if(TH.st!=="off")objs.push({k:tk(TH.x,TH.y),f:drawThiago});
+  if(CAM.st!=="off")objs.push({k:tk(CAM.x,CAM.y)+(CAM.z>0?.3:0),f:drawCam});
 }
 function roomSign(){
   var c=cx2,y=12.99,x1=13.5,x2=16.4;
@@ -683,11 +765,11 @@ function thWalk(dt){
 function thRoute(h){var o=deskOf(h.desk),sd=seatOf(h.desk),sl=seatLine(h.desk),ax=o.cx+1.7;TH.tgt={x:ax,y:sd.y+.1,ax:ax,line:sl};return dedupe([{x:1.8,y:6.9}].concat(corridor(1.8,1,ax,sl)).concat([{x:ax,y:sd.y+.1}]))}
 function thStart(j){
   var h=find(j.id);if(!h)return;
-  TH.job=j;TH.st="in";TH.x=1.8;TH.y=6.9;TH.walk=0;TH.face=1;TH.fx=1;TH.t=0;TH.step=0;TH.bub=null;TH.wait=0;TH.item=j.type==="crown"?"crown":null;ELV[1]=time+1.6;
+  TH.job=j;TH.st="in";TH.x=1.8;TH.y=6.9;TH.walk=0;TH.face=1;TH.fx=1;TH.t=0;TH.step=0;TH.bub=null;TH.wait=0;TH.item=j.type==="crown"?"crown":null;TH.script=null;ELV[1]=time+1.6;
   h.hold=true;
   if(h.loc==="away"&&!h.scr){var ln=0,b=1e9;LY.forEach(function(l,i){var d=Math.abs(l-h.y);if(d<b){b=d;ln=i}});h.act=null;h.returning=true;h.path=routeToSeat(h,{ax:nearV(h.x),line:ln})}
   TH.route=thRoute(h);TH.path=TH.route.slice(1);
-  logIt("<b>Thiago Morais</b> saiu do elevador"+(j.type==="scold"?" procurando <b>"+esc(h.name)+"</b>.":j.type==="crown"?" com a coroa, a capa e o cajado.":" para falar com <b>"+esc(h.name)+"</b>."));
+  logIt("<b>Thiago Morais</b> saiu do elevador"+(j.type==="scold"||j.type==="audit"?" procurando <b>"+esc(h.name)+"</b>.":j.type==="crown"?" com a coroa, a capa e o cajado.":" para falar com <b>"+esc(h.name)+"</b>."));
 }
 function burst(h,gold){var p=P(seatOf(h.desk).x,seatOf(h.desk).y,0);for(var i=0;i<26;i++)sparks.push({x:p[0],y:p[1]-70,vx:(Math.random()-.5)*170,vy:-70-Math.random()*90,t:.8+Math.random()*.6,c:gold?(i%2?"#ffd24a":"#fff0a0"):["#ff5a6a","#ffd24a","#4d9bff","#59e0a8"][i%4]})}
 function thLeave(h){h.hold=false;TH.st="out";TH.path=TH.route.slice().reverse().slice(1)}
@@ -710,8 +792,8 @@ function thUpdate(dt){
       if(TH.step===2&&TH.t>7){TH.step=3;S.royal={id:h.id,wk:weekKey()};TH.item=null;burst(h,true);burst(h,true);var p=P(seatOf(h.desk).x,seatOf(h.desk).y,0);floats.push({txt:"👑 Campeão da semana",x:p[0],y:p[1]-120,t:1.6,c:"#ffd24a"});say(h,"Eu?! Obrigado, chefe!",3.6,true);logIt("<b>Thiago Morais</b> coroou <b>"+esc(h.name)+"</b> como campeão(ã) da semana.");save()}
       if(TH.t>11)thLeave(h)
     }else{
-      if(TH.step===0){TH.step=1;thSay(h.name+", vem comigo na sala.",3.2)}
-      if(TH.step===1&&TH.t>3.2){TH.step=2;
+      if(TH.step===0){TH.step=1;thSay(j.type==="meet"?"Oi, "+h.name+"! Vamos conversar na sala?":j.type==="audit"?h.name+", preciso falar com você na sala.":h.name+", vem comigo na sala.",3.4)}
+      if(TH.step===1&&TH.t>3.4){TH.step=2;
         var s0=seatOf(h.desk),sl=seatLine(h.desk),tp=[{x:TH.tgt.ax,y:LY[TH.tgt.line]}].concat(corridor(TH.tgt.ax,TH.tgt.line,MR.dx,1),[{x:MR.dx,y:MR.iy},{x:MR.boss[0],y:MR.boss[1]}]),
             hp=[{x:s0.x,y:LY[sl]}].concat(corridor(s0.x,sl,MR.dx,1),[{x:MR.dx,y:MR.iy},{x:MR.hero[0],y:MR.hero[1]}]);
         h.hold=false;h.loc="away";h.x=s0.x;h.y=s0.y;h.act={t:99,kind:"stand",id:"scr",act:"cooler"};h.returning=false;h.scr={path:dedupe(hp),wait:1.2,home:false,arrive:false};
@@ -720,16 +802,64 @@ function thUpdate(dt){
     return}
   if(TH.st==="lead"){if(thWalk(dt)&&h.scr&&h.scr.arrive){TH.st="scold";TH.t=0;TH.step=0;TH.face=1;TH.fx=-1}return}
   if(TH.st==="scold"){TH.t+=dt;
+    if(j.type==="meet"||j.type==="audit"){thScriptRun(j,h,dt);return}
     if(TH.step===0){TH.step=1;thSay("Hoje você foi quem menos fechou chamados: "+h.today+".",4.8)}
     if(TH.step===1&&TH.t>5.2){TH.step=2;say(h,"Desculpa, chefe...",3.2,true)}
     if(TH.step===2&&TH.t>8.8){TH.step=3;thSay("Amanhã quero ver esse número subir!",3.8)}
-    if(TH.t>13){
-      var s1=seatOf(h.desk);h.scr={path:dedupe([{x:MR.dx,y:MR.iy}].concat(routeToSeat(h,{ax:MR.dx,line:1}))),wait:0,home:true};h.act=null;
-      TH.path=dedupe([{x:MR.dx,y:MR.iy},{x:MR.dx,y:LY[1]}].concat(corridor(MR.dx,1,1.8,1),[{x:1.8,y:6.9}]));TH.st="out";
-      logIt("<b>Thiago Morais</b> deu uma bronca em <b>"+esc(h.name)+"</b> na sala de reunião.")}
+    if(TH.t>13)thEndRoom(h,"<b>Thiago Morais</b> deu uma bronca em <b>"+esc(h.name)+"</b> na sala de reunião.");
     return}
   if(TH.st==="out"){if(thWalk(dt)){TH.st="off";TH.job=null;ELV[1]=time+1.6}}
 }
+function thEndRoom(h,msg){
+  h.scr={path:dedupe([{x:MR.dx,y:MR.iy}].concat(routeToSeat(h,{ax:MR.dx,line:1}))),wait:0,home:true};h.act=null;
+  TH.path=dedupe([{x:MR.dx,y:MR.iy},{x:MR.dx,y:LY[1]}].concat(corridor(MR.dx,1,1.8,1),[{x:1.8,y:6.9}]));TH.st="out";TH.script=null;
+  logIt(msg)}
+/* Roteiros de conversa na sala de reunião (chamada do colaborador e auditoria do relatório). */
+function chunkTxt(who,txt,L,gap){
+  var w=txt.split(" "),cur2="",out=[];
+  w.forEach(function(p){if(cur2&&(cur2+" "+p).length>42){out.push(cur2);cur2=p}else cur2=cur2?cur2+" "+p:p});if(cur2)out.push(cur2);
+  out.forEach(function(t,i){L.push([who,t,Math.max(2.6,t.length*.075+1.1),i===out.length-1?(gap||0):0])})}
+function buildScript(j,h){
+  var L=[],T=function(t,g){chunkTxt("t",t,L,g)},H=function(t,g){chunkTxt("h",t,L,g)};
+  if(j.type==="audit"){
+    var ns=(j.nums||[]).map(function(n){return "#"+n}).join(", "),pl=(j.nums||[]).length>1;
+    T((pl?"Preciso falar sobre os chamados ":"Preciso falar sobre o chamado ")+ns+".");
+    H("Pois não, chefe?");
+    T("Você marcou "+(pl?"eles":"ele")+" como fechado"+(pl?"s":"")+", mas "+(pl?"não aparecem":"não aparece")+" no relatório do sistema.");
+    H("Eu... achei que tinha registrado direitinho, chefe.");
+    T("Sem registro no sistema não vale para o ranking. Vou remover "+(pl?"esses chamados":"esse chamado")+".");
+    H("Entendi. Vou conferir antes de lançar.");
+    T("Isso. Registre certo e o número volta a subir!");
+  }else{
+    var all=S.heroes.slice().sort(function(a,b){return b.week-a.week}),pos=all.indexOf(h),n=all.length,tot=0;all.forEach(function(x){tot+=x.week});
+    var avg=n?tot/n:0,lead=all[0],fm=function(x){return String(Math.round(x*10)/10).replace(".",",")};
+    H("Chefe, vou te mostrar meu trabalho: "+h.week+(h.week===1?" chamado":" chamados")+" na semana e "+h.today+" hoje.");
+    if(h.week===0){
+      T("Ainda não vi nenhum chamado seu registrado nesta semana.");
+      T("Crítica sincera: se não registra, o time não enxerga o seu trabalho.");
+      T("Comece por um chamado simples agora, pegue ritmo e conte comigo. Você consegue!");
+    }else if(pos===0&&n>1){
+      T("Você lidera a semana com "+h.week+" chamados. Parabéns!");
+      T("Só cuide para a qualidade acompanhar a quantidade: confira antes de fechar.");
+      T("E ajude quem está mais atrás. Time forte sobe junto!");
+    }else if(pos===n-1&&n>1){
+      T("Você está em último na semana: "+h.week+" contra "+lead.week+" de "+lead.name+".");
+      T("Falta ritmo, e isso pesa para o time inteiro.");
+      T("Priorize os chamados rápidos e peça dicas ao "+lead.name+". Dá para virar o jogo!");
+    }else{
+      T("Você está em "+(pos+1)+"º lugar, e a média do time é "+fm(avg)+" chamados.");
+      T(h.week<avg?"Você está um pouco abaixo da média. Falta só constância.":"Você está acima da média, mas ainda dá para ir além.");
+      T("Mire no "+pos+"º lugar. Mantenha o foco que você chega lá!");
+    }
+    H("Valeu, chefe! Vou dar o meu melhor.");
+  }
+  return L}
+function thScriptRun(j,h,dt){
+  if(!TH.script){TH.script=buildScript(j,h);TH.si=0;TH.sT=.6}
+  TH.sT-=dt;if(TH.sT>0)return;
+  if(TH.si>=TH.script.length){thEndRoom(h,j.type==="audit"?"<b>Thiago Morais</b> cobrou <b>"+esc(h.name)+"</b> pelos chamados fora do relatório.":"<b>Thiago Morais</b> conversou com <b>"+esc(h.name)+"</b> sobre o desempenho.");return}
+  var l=TH.script[TH.si++];if(l[0]==="t")thSay(l[1],l[2]);else say(h,l[1],l[2],true);
+  TH.sT=l[2]+.5+(l[3]||0)}
 function scrUpdate(h,dt){
   var c=h.scr;
   if(c.wait>0){c.wait-=dt;return}
@@ -926,7 +1056,7 @@ function pickStation(h){
 
 /* ============================== Atualização ============================== */
 var SPEED=1.9;
-function say(h,txt,dur,force){if(!force&&(h.say||h.sayCool>0))return;h.say=txt;h.sayT=dur||4.5;h.sayCool=h.sayT+8+Math.random()*6}
+function say(h,txt,dur,force){if(!force&&(h.say||h.sayCool>0))return;h.say=txt;h.sayT=Math.max(dur||4.5,2.4+(txt||"").length*.07);h.sayCool=h.sayT+8+Math.random()*6}
 function setReact(h,type,d){h.react={type:type,t:d||1.4}}
 function goStation(h,st){h.last=st.id;h.path=routeToStation(h,st);h.target=st;h.loc="away";h.returning=false;h.act=null}
 function pick(L){return L[(Math.random()*L.length)|0]}
@@ -964,7 +1094,7 @@ function elUpdate(dt){
 }
 function update(dt){
   time+=dt;
-  elUpdate(dt);pacUpdate(dt);prnUpdate(dt);thUpdate(dt);bossT-=dt;if(bossT<=0){bossT=5;bossCheck()}
+  elUpdate(dt);pacUpdate(dt);prnUpdate(dt);thUpdate(dt);camUpdate(dt);bossT-=dt;if(bossT<=0){bossT=5;bossCheck()}
   S.heroes.forEach(function(h){
     var s=seatOf(h.desk),desired=modeOf(h);
     if(h.fire===1)desired="idle";else if(h.fire===2)desired="work";
@@ -1008,7 +1138,7 @@ function update(dt){
           else if(h.satK==="call"){h.satK="type";h.satT=desired==="msg"?8+Math.random()*3:10+Math.random()*4;if(desired==="msg")say(h,pick(SAY.msg),4.5,true)}
           else{h.satK="ring";h.satT=1.6;setReact(h,"ring",1.6)}
         }
-      }else if(h.sayNext<=0){h.sayNext=16+Math.random()*10;var L=h.fire===1?SAY.fire:(desired==="sleep"?null:SAY[desired]);if(L)say(h,pick(L),4.5)}
+      }else if(h.sayNext<=0){h.sayNext=h.fire===1?10+Math.random()*6:16+Math.random()*10;var L=h.fire===1?SAY.fire:(desired==="sleep"?null:SAY[desired]);if(L)say(h,pick(L),4.5)}
     }else{
       h.mode=desired;
       if(h.act){
@@ -1036,7 +1166,7 @@ function update(dt){
           var st3=h.target;
           if(st3.act==="trip"){startTrip(h);return}
           h.act={t:st3.dur,kind:st3.kind,id:st3.id,act:st3.act};h.face=st3.face;
-          say(h,pick(SAY[st3.act]||SAY.rack),4.5);
+          if(st3.act==="printer"&&PRN[0].jam)say(h,"Vou chamar o Erivaldo",4.5,true);else say(h,pick(SAY[st3.act]||SAY.rack),4.5);
           if(st3.act==="help"){var hp=find(st3.id.slice(5));if(hp&&hp.loc==="seat"&&hp.mode!=="sleep"&&!hp.fire)hp.replyT=2.4}
         }
       }
@@ -1077,7 +1207,27 @@ function drawAll(){
     c.restore();c.strokeStyle="#1d2a55";c.lineWidth=2;c.strokeRect(x0+1,y0+1,cw-2,ch-2)});
 }
 function wrapText(t,x,y,mw,lh){var c=cx2,w=t.split(" "),l="",yy=y;w.forEach(function(p){var tt=l?l+" "+p:p;if(c.measureText(tt).width>mw&&l){c.fillText(l,x,yy);l=p;yy+=lh}else l=tt});c.fillText(l,x,yy);return yy}
-var BUBQ=[];function flushBub(){BUBQ.forEach(function(f){f()});BUBQ.length=0}
+var BUBQ=[];
+/* Balões: cada um entra na fila com a posição de quem fala; ao desenhar, os que se sobrepõem sobem em degraus
+   (com o rabinho esticado até quem fala), para que dê para ler todos. */
+function flushBub(){
+  var L=BUBQ.slice(),c=cx2,placed=[];BUBQ.length=0;if(!L.length)return;
+  c.save();c.font="800 13px Trebuchet MS,sans-serif";L.forEach(function(e){e.bw=Math.max(34,c.measureText(e.text).width+20);e.off=0});c.restore();
+  L.sort(function(a,b){return b.y0-a.y0});
+  L.forEach(function(e){
+    function rect(){var bx=e.x0-e.bw/2,by=e.ly-34-e.off;return {x:e.x0+(bx-e.x0)*LS,y:e.y0+(by-e.y0)*LS,w:e.bw*LS,h:26*LS}}
+    for(var g=0;g<14;g++){var r=rect(),hit=false;
+      for(var i=0;i<placed.length;i++){var q=placed[i];if(r.x<q.x+q.w+4&&r.x+r.w+4>q.x&&r.y<q.y+q.h+4&&r.y+r.h+4>q.y){hit=true;break}}
+      if(!hit)break;e.off+=30}
+    placed.push(rect())});
+  L.forEach(function(e){
+    c.save();c.translate(e.x0,e.y0);c.scale(LS,LS);c.translate(-e.x0,-e.y0);
+    c.font="800 13px Trebuchet MS,sans-serif";
+    var bx=Math.round(e.x0-e.bw/2),by=e.ly-34-e.off;
+    c.fillStyle="#fff";rr(bx,by,e.bw,26,9);c.fill();c.strokeStyle="#0a0f20";c.lineWidth=2;c.stroke();
+    c.beginPath();c.moveTo(e.x0-5,by+26);c.lineTo(e.x0,e.ly-1);c.lineTo(e.x0+5,by+26);c.closePath();c.fillStyle="#fff";c.fill();c.stroke();
+    c.fillStyle="#17203a";c.textAlign="center";c.fillText(e.text,e.x0,by+18);c.restore()})
+}
 function scene(n){if(n===1)scene1();else sceneN(n);flushBub()}
 function scene1(){
   var c=cx2;
@@ -1197,11 +1347,7 @@ function drawTag(x0,y0,txt,ic,col,bubble){
   c.fillStyle="rgba(10,14,32,.88)";rr(lx,ly,w,22,11);c.fill();c.strokeStyle=col;c.lineWidth=2;c.stroke();
   c.textAlign="left";c.fillStyle="#fff";c.fillText(ic,lx+6,ly+16);c.fillText(txt,lx+26,ly+16);
   c.restore();
-  if(bubble)BUBQ.push(function(){var c=cx2;c.save();c.translate(x0,y0);c.scale(LS,LS);c.translate(-x0,-y0);c.font="800 13px Trebuchet MS,sans-serif";
-    var bw=Math.max(34,c.measureText(bubble).width+20),bx=Math.round(x0-bw/2),by=ly-34;
-    c.fillStyle="#fff";rr(bx,by,bw,26,9);c.fill();c.strokeStyle="#0a0f20";c.lineWidth=2;c.stroke();
-    c.beginPath();c.moveTo(x0-5,by+26);c.lineTo(x0,by+33);c.lineTo(x0+5,by+26);c.closePath();c.fillStyle="#fff";c.fill();c.stroke();
-    c.fillStyle="#17203a";c.textAlign="center";c.fillText(bubble,x0,by+18);c.restore()});
+  if(bubble)BUBQ.push({x0:x0,y0:y0,ly:ly,text:bubble});
 }
 function overlay(h){
   var c=cx2,y0,x0,head;
@@ -1216,6 +1362,10 @@ function overlay(h){
   var lx=Math.round(x0-w/2),ly=Math.round(y0-22-(isRoyal(h)?16:0));
   c.fillStyle="rgba(10,14,32,.88)";rr(lx,ly,w,22,11);c.fill();c.strokeStyle=SHIRTS[h.desk%8];c.lineWidth=2;c.stroke();
   c.textAlign="left";c.fillStyle="#fff";c.fillText(st.ic,lx+6,ly+16);c.fillText(txt,lx+26,ly+16);
+  if(h.medals>0){var mx=lx+w+10,my=ly+11;c.fillStyle="#c0392b";c.fillRect(mx-6,my+7,5,8);c.fillRect(mx+1,my+7,5,8);
+    c.fillStyle="#ffd24a";c.beginPath();c.arc(mx,my,10.5,0,6.28);c.fill();c.strokeStyle="#b8860b";c.lineWidth=2;c.stroke();
+    c.fillStyle="#fff3b0";c.beginPath();c.arc(mx-3,my-3,3,0,6.28);c.fill();
+    c.font="900 12px Trebuchet MS,sans-serif";c.textAlign="center";c.fillStyle="#5a3b00";c.fillText(String(h.medals),mx,my+4.3);c.textAlign="left"}
   // Zzz
   if(h.loc==="seat"&&h.mode==="sleep"){
     c.fillStyle="#bcd0ff";c.strokeStyle="#0a0f20";c.lineWidth=3;c.textAlign="center";
@@ -1227,11 +1377,7 @@ function overlay(h){
   if(h.react){txt2=h.react.type==="wake"?"!":h.react.type==="idea"?"💡":h.react.type==="rej"?"💢":h.react.type==="ring"?"📞":null}
   var bubble=txt2||(h.say&&!(h.mode==="sleep"&&h.loc==="seat")?h.say:(h.mode==="sleep"&&h.say&&h.say.indexOf("Zzz")<0?h.say:null));
   if(h.mode==="sleep"&&h.loc==="seat")bubble=txt2;
-  if(bubble)BUBQ.push((function(x0,y0,ly,bubble){return function(){var c=cx2;c.save();c.translate(x0,y0);c.scale(LS,LS);c.translate(-x0,-y0);
-    c.font="800 13px Trebuchet MS,sans-serif";var bw=Math.max(34,c.measureText(bubble).width+20),bx=Math.round(x0-bw/2),by=ly-34;
-    c.fillStyle="#fff";rr(bx,by,bw,26,9);c.fill();c.strokeStyle="#0a0f20";c.lineWidth=2;c.stroke();
-    c.beginPath();c.moveTo(x0-5,by+26);c.lineTo(x0,by+33);c.lineTo(x0+5,by+26);c.closePath();c.fillStyle="#fff";c.fill();c.stroke();
-    c.fillStyle="#17203a";c.textAlign="center";c.fillText(bubble,x0,by+18);c.restore()}})(x0,y0,ly,bubble));
+  if(bubble)BUBQ.push({x0:x0,y0:y0,ly:ly,text:bubble});
   c.restore();
 }
 function rr(x,y,w,h,r){var c=cx2;c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
@@ -1242,7 +1388,6 @@ function ticket(id,n){
   var prev=modeOf(h);
   h.today+=n;h.week+=n;h.reached=Date.now();for(var q=0;q<n;q++)h.times.push(Date.now());
   if(Math.floor(h.week/5)>Math.floor((h.week-n)/5))TH.q.push({type:"cong",id:h.id,n:Math.floor(h.week/5)*5});
-  if(h.fire===1){h.fire=2;h.extT=null;logIt("<b>"+esc(h.name)+"</b> fechou o chamado rejeitado e vai apagar o incêndio.")}
   var p=h.loc==="seat"?P(seatOf(h.desk).x,seatOf(h.desk).y,0):P(h.x,h.y,0);
   floats.push({txt:"+"+n+" chamado"+(n>1?"s":""),x:p[0],y:p[1]-110,t:1.6,c:"#8bf0c4"});
   for(var i=0;i<10;i++)sparks.push({x:p[0],y:p[1]-60,vx:(Math.random()-.5)*110,vy:-60-Math.random()*70,t:.6+Math.random()*.4,c:i%2?"#ffe99a":"#8bf0c4"});
@@ -1250,12 +1395,12 @@ function ticket(id,n){
   if(prev===now)logIt("<b>"+esc(h.name)+"</b> fechou "+n+(n>1?" chamados":" chamado")+" ("+h.today+" hoje).");
   save();refresh();
 }
-function ticketQ(id,n){var h=find(id);if(h)for(var i=0;i<(n||1);i++)S.tickets.push({id:uid(),num:"SIM-"+(S.sim=(S.sim||0)+1),hid:h.id,name:h.name,by:"simulação",ts:Date.now(),dk:dayKey(),wk:weekKey()});ticketQ0(id,n)}
+function ticketQ(id,n){var h=find(id);if(h&&h.fire===1)extinguish(h);if(h)for(var i=0;i<(n||1);i++)S.tickets.push({id:uid(),num:"SIM-"+(S.sim=(S.sim||0)+1),hid:h.id,name:h.name,by:"simulação",ts:Date.now(),dk:dayKey(),wk:weekKey()});ticketQ0(id,n)}
 function ticketQ0(id,n){var d=(S.delay||0)*1000,h=find(id);if(d>0&&h){logIt("Chamado de <b>"+esc(h.name)+"</b> fechado. A animação roda em "+S.delay+"s.");setTimeout(function(){ticket(id,n)},d)}else ticket(id,n)}
-function reject(id){
+function reject(id,fromServer){
   var h=find(id);if(!h)return;
-  h.week=Math.max(0,h.week-1);h.today=Math.max(0,h.today-1);h.rej++;h.times.pop();
-  h.fire=1;h.extT=null;setReact(h,"rej",1.6);say(h,"Meu PC pegou fogo!!",4.5,true);
+  if(!fromServer){h.week=Math.max(0,h.week-1);h.today=Math.max(0,h.today-1);h.times.pop()}h.rej++;
+  h.fire=1;h.extT=null;setReact(h,"rej",1.6);say(h,pick(SAY.fire),4.5,true);
   logIt("<b>"+esc(h.name)+"</b> teve um chamado rejeitado: o computador pegou fogo!");save();refresh();
 }
 function newWeek(){S.royal=null;S.tickets=[];TH.q.length=0;S.weekKey=weekKey();S.dayKey=dayKey();S.heroes.forEach(function(h){h.week=0;h.today=0;h.times=[];h.fire=0;h.extT=null;h.coffeed=false;h.rej=0});logIt("Nova semana: ranking e animações recomeçam do zero.");save();refresh()}
@@ -1277,7 +1422,7 @@ function refresh(){
     if(bs.length>3)bh+="<span class='bd more' title='"+esc(bs.slice(3).map(function(x){return x[1]}).join(", "))+"'>+"+(bs.length-3)+"</span>";
     var crown=fri&&i===0&&h.week>0?"👑 ":"";
     b.innerHTML="<span class='pos'>"+(i+1)+"</span><span class='av' style='--c:"+SHIRTS[h.desk%8]+"'>"+(h.photo?"<img alt='' src='"+h.photo+"'>":lab.ic)+"</span>"+
-      "<span class='nm'><b>"+crown+esc(h.name)+"</b><small class='s'>"+lab.ic+" "+lab.nm+"</small></span>"+
+      "<span class='nm'><b>"+crown+esc(h.name)+(h.medals>0?" <i class='medal' title='"+h.medals+(h.medals>1?" medalhas":" medalha")+"'>"+h.medals+"</i>":"")+"</b><small class='s'>"+lab.ic+" "+lab.nm+"</small></span>"+
       "<span class='ct'><b class='tab'>"+h.week+"</b><small>+"+h.today+" hoje</small></span><span class='bds'>"+bh+"</span>";
     b.onclick=function(){ui.sel=ui.sel===h.id?null:h.id;refresh()};
     box.appendChild(b);
@@ -1313,6 +1458,9 @@ $("fileIn").onchange=function(){var f=this.files[0],h=find(ui.photoFor);if(!f||!
 Array.prototype.forEach.call(document.querySelectorAll(".tabb"),function(b){b.onclick=function(){setFloor(+b.getAttribute("data-f"));fit();$("room").scrollTop=0}});
 $("thCong").onclick=function(){var h=find(ui.sel)||S.heroes[0];if(h)TH.q.push({type:"cong",id:h.id,n:Math.max(5,Math.floor(h.week/5)*5)})};
 $("thCrown").onclick=function(){var l=ranked()[0];if(l)TH.q.push({type:"crown",id:l.id})};
+$("thMeet").onclick=function(){var h=find(ui.sel)||S.heroes[0];if(h)callThiagoScene(h)};
+$("thAudit").onclick=function(){var h=find(ui.sel)||S.heroes[0];if(h)TH.q.push({type:"audit",id:h.id,nums:["12345"]})};
+$("camD").onclick=function(){camStart("danilo")};$("camI").onclick=function(){camStart("igor")};
 $("thScold").onclick=function(){if(S.heroes.length>1){var w=S.heroes.slice().sort(function(a,b){return a.today-b.today})[0];TH.q.push({type:"scold",id:w.id})}};
 $("restTeam").onclick=ensureTeam;
 $("newDay").onclick=newDay;$("newWeek").onclick=newWeek;
@@ -1337,7 +1485,7 @@ addEventListener("keydown",function(e){
 
 /* ============================== Contas, servidor e sincronização ============================== */
 /* Usuários, senhas e chamados ficam no servidor (/api/andar). O navegador guarda só um token de sessão. */
-var API="/api/andar",TKEY="andar-tok-v2",MKEY="andar-me-v2",USERS=[],cur=null,tok=null,lastAct=Date.now(),synced=false,lastRev=-1,seenT={},rjSeen={},netBad=false;
+var seenEv={},fixSeen={},API="/api/andar",TKEY="andar-tok-v2",MKEY="andar-me-v2",USERS=[],cur=null,tok=null,lastAct=Date.now(),synced=false,lastRev=-1,seenT={},rjSeen={},netBad=false;
 function http(method,body,cb){
   var x=new XMLHttpRequest();x.open(method,API,true);x.setRequestHeader("Content-Type","application/json");
   if(tok)x.setRequestHeader("Authorization","Bearer "+tok);
@@ -1365,27 +1513,34 @@ function applyState(st){
   USERS.forEach(function(u){var h=heroOfUser(u);
     if(!h){h=mkHero(u.name,u.desk,0,0);S.heroes.push(h);ch=true}
     else if(h.name!==u.name){h.name=u.name;var pf=PROFILES[u.name.toLowerCase()];if(pf){h.photo=pf.photo;h.look=pf.look}ch=true}
-    keep.push(h)});
+    if((h.medals||0)!==(u.medals||0))ch=true;h.medals=u.medals||0;keep.push(h)});
   if(S.heroes.length!==keep.length){S.heroes.forEach(function(h){if(keep.indexOf(h)<0&&ui.sel===h.id)ui.sel=null});S.heroes=keep;ch=true}
   if(cur){var me=userByLogin(cur.u);if(!me){forceOut();ch=true}else if(me.name!==cur.name||me.role!==cur.role){cur.name=me.name;cur.role=me.role;storeSess();renderAcct()}}
   var T=(st.tickets||[]).filter(function(t){return t.wk===wk});
   S.tickets=T;
   var cnt={},cntD={},tms={},nw={};
-  T.forEach(function(t){cnt[t.u]=(cnt[t.u]||0)+1;if(t.dk===dk){cntD[t.u]=(cntD[t.u]||0)+1;(tms[t.u]=tms[t.u]||[]).push(t.ts)}
+  T.forEach(function(t){if(t.rj&&!t.fixed)return; /* chamado rejeitado não conta até ser concluído de novo */
+    cnt[t.u]=(cnt[t.u]||0)+1;if(t.dk===dk){cntD[t.u]=(cntD[t.u]||0)+1;(tms[t.u]=tms[t.u]||[]).push(t.ts)}
     if(synced&&!seenT[t.id])nw[t.u]=(nw[t.u]||0)+1});
   USERS.forEach(function(u){var h=heroOfUser(u);if(!h)return;
     var w=cnt[u.u]||0,d=cntD[u.u]||0,n=nw[u.u]||0;
     if(n){h.week=Math.max(0,w-n);h.today=Math.max(0,d-n);ticket(h.id,n)}
     if(h.week!==w||h.today!==d){h.week=w;h.today=d;ch=true}
     var tt=(tms[u.u]||[]).slice().sort(function(a,b){return a-b});if(h.times.length!==tt.length)h.times=tt});
-  T.forEach(function(t){seenT[t.id]=1;
-    if(t.rj&&!rjSeen[t.id]){rjSeen[t.id]=1;if(synced){var hh=heroOfUser(userByLogin(t.u));if(hh)reject(hh.id)}}});
+  T.forEach(function(t){seenT[t.id]=1;var hh=heroOfUser(userByLogin(t.u));if(!hh)return;
+    if(t.rj&&!t.fixed&&!rjSeen[t.id]){rjSeen[t.id]=1;if(synced)reject(hh.id,true);else{hh.fire=1;hh.extT=null}}
+    if(t.fixed&&!fixSeen[t.id]){fixSeen[t.id]=1;rjSeen[t.id]=1;
+      var still=T.some(function(x){return x.u===t.u&&x.rj&&!x.fixed});if(!still&&synced)extinguish(hh);else if(!still&&hh.fire===1)hh.fire=0}});
+  (st.events||[]).forEach(function(e){if(seenEv[e.id])return;seenEv[e.id]=1;if(!synced)return;
+    var hh=heroOfUser(userByLogin(e.u));if(!hh)return;
+    if(e.type==="chamar")callThiagoScene(hh);else if(e.type==="auditoria")TH.q.push({type:"audit",id:hh.id,nums:e.nums||[]})});
   synced=true;
   if(ch){save();refresh()}
 }
 function pull(){if(document.hidden)return;http("GET",null,function(st,j){
   if(st===200){if(netBad){netBad=false;logIt("Conexão com o servidor restabelecida.")}applyState(j)}
   else if(!netBad){netBad=true;logIt("Sem conexão com o servidor: mostrando os últimos dados.")}})}
+$("bTix").onclick=function(){ticketsModal()};
 function togglePanelOff(){$("panel").classList.remove("on")}
 function logout(){forceOut();closeModal()}
 function renderAcct(){
@@ -1393,12 +1548,12 @@ function renderAcct(){
   if(!cur){a.innerHTML='<button class="chip" id="bLogin">🔑 Iniciar sessão</button>';$("bLogin").onclick=loginModal;return}
   a.innerHTML='<button class="chip" id="bUser" aria-haspopup="true">'+(isAdmin()?"⭐ ":"👤 ")+esc(cur.name)+' ▾</button><div id="umenu" role="menu">'+
    '<div class="who">Conectado como <b>'+esc(cur.u)+'</b> · '+(isAdmin()?"administrador":"usuário comum")+'</div>'+
-   '<button data-m="add">➕ Adicionar chamado</button><button data-m="pw">🔒 Alterar minha senha</button>'+
-   (isAdmin()?'<div class="sep"></div><button data-m="users">👥 Gerenciar usuários</button><button data-m="tix">🧾 Chamados da semana</button><button data-m="test">🧪 Simulações e testes</button>':"")+
+   '<button data-m="add">➕ Adicionar chamado</button><button data-m="tix">🧾 Chamados da semana</button><button data-m="call">📞 Chamar o Thiago</button><button data-m="pw">🔒 Alterar minha senha</button>'+
+   (isAdmin()?'<div class="sep"></div><button data-m="rep">📄 Importar relatório</button><button data-m="users">👥 Gerenciar usuários</button><button data-m="test">🧪 Simulações e testes</button>':"")+
    '<div class="sep"></div><button data-m="out">🚪 Finalizar sessão</button></div>';
   $("bUser").onclick=function(e){e.stopPropagation();$("umenu").classList.toggle("on")};
   $("umenu").onclick=function(e){var m=e.target.getAttribute&&e.target.getAttribute("data-m");if(!m)return;$("umenu").classList.remove("on");
-    if(m==="add")addTicketModal();else if(m==="pw")pwModal();else if(m==="users")usersModal();else if(m==="tix")ticketsModal();else if(m==="test")togglePanel(true);else if(m==="out")logout()};
+    if(m==="add")addTicketModal();else if(m==="pw")pwModal();else if(m==="users")usersModal();else if(m==="tix")ticketsModal();else if(m==="call")chamarThiago();else if(m==="rep")reportModal();else if(m==="test")togglePanel(true);else if(m==="out")logout()};
 }
 function openModal(html,wide){var b=$("mbox");b.className=wide?"wide":"";b.innerHTML=html;$("modal").classList.add("on");var f=b.querySelector("input,select");if(f)try{f.focus()}catch(e){}}
 function closeModal(){$("modal").classList.remove("on");$("mbox").innerHTML=""}
@@ -1455,13 +1610,73 @@ function removeTicket(id,done){
     if(st!==200){alert(j.error||"Não foi possível excluir.");return}
     logIt("Chamado <b>"+esc(t.num)+"</b> de <b>"+esc(t.name)+"</b> foi excluído por "+esc(cur?cur.name:"admin")+".");if(done)done()})}
 function ticketsModal(){
-  var L=S.tickets.slice().reverse().map(function(t){var d=new Date(t.ts);
-    return '<div class="trow" data-id="'+esc(t.id)+'"><span class="tn">#'+esc(t.num)+'</span><span class="tw">'+esc(t.name)+' <small style="color:#9fb0d6">'+("0"+d.getDate()).slice(-2)+'/'+("0"+(d.getMonth()+1)).slice(-2)+' '+("0"+d.getHours()).slice(-2)+':'+("0"+d.getMinutes()).slice(-2)+(t.by&&t.by!==t.u?' · por '+esc(t.by):'')+'</small></span><button class="btn s g" data-a="rj">Rejeitar</button><button class="btn s r" data-a="del">Excluir</button></div>'}).join("");
-  openModal('<h2>Chamados da semana</h2><p class="h">Excluir remove o chamado do ranking. Rejeitar acende o incêndio no computador até a pessoa fechar outro chamado.</p>'+(L||'<p class="h" style="margin-top:14px">Nenhum chamado registrado nesta semana.</p>')+'<div class="fl"><button class="btn g" id="xcl">Fechar</button></div>',true);
+  function fmt(t){var d=new Date(t.ts);return ("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
+  var L=S.tickets.slice().sort(function(a,b){return b.ts-a.ts}).map(function(t){
+    var rj=t.rj&&!t.fixed,mine=cur&&cur.u===t.u,btn="";
+    if(isAdmin()&&!rj)btn+='<button class="btn s g" data-a="rj">Rejeitar</button>';
+    if(rj&&(mine||isAdmin()))btn+='<button class="btn s" data-a="fx">Concluir novamente</button>';
+    if(isAdmin())btn+='<button class="btn s r" data-a="del">Excluir</button>';
+    var tag=rj?' <span class="tg red">🔥 rejeitado</span>':t.rj&&t.fixed?' <span class="tg ok">✔ refeito</span>':"";
+    return '<div class="trow" data-id="'+esc(t.id)+'"><span class="tn">#'+esc(t.num)+'</span><span class="tw">'+esc(t.name)+tag+' <small style="color:#9fb0d6">'+fmt(t)+(t.by&&t.by!==t.u?' · por '+esc(t.by):'')+'</small></span>'+btn+'</div>'}).join("");
+  var hint=isAdmin()?"Excluir remove o chamado do ranking. Rejeitar acende o incêndio no computador até a pessoa concluir o chamado novamente.":(cur?"Se um chamado seu for rejeitado, use “Concluir novamente” depois de resolver para apagar o fogo do seu computador.":"Chamados registrados nesta semana.");
+  openModal('<h2>Chamados da semana</h2><p class="h">'+hint+'</p>'+(L||'<p class="h" style="margin-top:14px">Nenhum chamado registrado nesta semana.</p>')+'<div class="mmsg" id="mmsg"></div><div class="fl"><button class="btn g" id="xcl">Fechar</button></div>',true);
   $("xcl").onclick=closeModal;
   $("mbox").onclick=function(e){var a=e.target.getAttribute&&e.target.getAttribute("data-a");if(!a)return;var row=e.target.parentNode,id=row.getAttribute("data-id"),t=S.tickets.filter(function(x){return x.id===id})[0];if(!t)return;
+    function done(st,j){if(st!==200)msg(j.error||"Não foi possível concluir a ação.");else ticketsModal()}
     if(a==="del"){if(confirm("Excluir o chamado "+t.num+" de "+t.name+"?"))removeTicket(id,ticketsModal)}
-    else if(a==="rj"){call({a:"rejeitar",id:id},function(st,j){if(st!==200)alert(j.error||"Não foi possível rejeitar.");else closeModal()})}}}
+    else if(a==="rj")call({a:"rejeitar",id:id},done);
+    else if(a==="fx")call({a:"concluir",id:id},done)}}
+function chamarThiago(){
+  if(!cur)return;
+  call({a:"chamar"},function(st,j){
+    if(st===200){closeModal();logIt("<b>"+esc(cur.name)+"</b> ligou para o Thiago.")}
+    else alert(j.error||"Não foi possível ligar para o Thiago.")})}
+function callThiagoScene(h){
+  if(!h||h.hold||TH.q.some(function(q){return q.id===h.id}))return;
+  h.react={type:"ring",t:2.2};
+  say(h,"Alô, Thiago? Podemos conversar?",4.6,true);
+  setTimeout(function(){TH.q.push({type:"meet",id:h.id});logIt("<b>Thiago Morais</b> atendeu a ligação de <b>"+esc(h.name)+"</b> e já está a caminho.")},5000)}
+/* ---- Relatório do sistema de chamados ---- */
+function nrm(t){t=String(t||"");try{t=t.normalize("NFD").replace(/[̀-ͯ]/g,"")}catch(e){}return t.toLowerCase()}
+function nnum(n){return String(n||"").replace(/^#/,"").toLowerCase()}
+function parseReport(txt){
+  var rows=[],seen={};
+  txt.split(/\r?\n/).forEach(function(ln){
+    if(!ln.trim())return;
+    var clean=ln.replace(/\d{1,2}\/\d{1,2}\/\d{2,4}/g," ").replace(/\d{4}-\d{2}-\d{2}/g," ").replace(/\d{1,2}:\d{2}(:\d{2})?/g," ");
+    var m=clean.match(/(?:^|[^A-Za-z0-9])([A-Za-z]{1,5}[-#]?\d{3,}|#?\d{3,})(?![A-Za-z0-9])/);
+    if(!m)return;
+    var num=m[1].replace(/^#/,"");if(seen[nnum(num)])return;seen[nnum(num)]=1;
+    var nl=" "+nrm(ln).replace(/[^a-z0-9]+/g," ")+" ",u=null;
+    USERS.forEach(function(x){var a=" "+nrm(x.name).replace(/[^a-z0-9]+/g," ").trim()+" ",b=" "+nrm(x.u).replace(/[^a-z0-9]+/g," ").trim()+" ";if(!u&&(nl.indexOf(a)>=0||nl.indexOf(b)>=0))u=x});
+    rows.push({num:num,u:u?u.u:null,name:u?u.name:null,line:ln.trim().slice(0,70)})});
+  return rows}
+function reportModal(){
+  openModal('<h2>Importar relatório de chamados</h2><p class="h">Cole o texto do relatório do sistema de chamados (ou escolha um arquivo .csv ou .txt). Cada linha precisa ter o número do chamado e o nome de quem o fechou. Antes de aplicar, você confere o que será adicionado e o que será removido.</p>'+
+   '<label>Relatório<textarea id="rtx" rows="6" placeholder="12345;Daniel;Fechado&#10;12346;David;Fechado"></textarea></label>'+
+   '<label>ou arquivo<input id="rfile" type="file" accept=".csv,.txt,text/csv,text/plain"></label><div class="mmsg" id="mmsg"></div>'+
+   '<div id="rres"></div><div class="fl"><button class="btn" id="rgo">Analisar</button><button class="btn g" id="rcx">Fechar</button></div>',true);
+  $("rcx").onclick=closeModal;
+  $("rfile").onchange=function(){var f=this.files&&this.files[0];if(!f)return;var r=new FileReader();r.onload=function(){$("rtx").value=String(r.result||"")};r.readAsText(f)};
+  $("rgo").onclick=function(){
+    var rows=parseReport($("rtx").value);
+    if(!rows.length)return msg("Não encontrei números de chamado. Confira o texto ou use um arquivo .csv.");
+    var inRep={},users={};rows.forEach(function(r){inRep[nnum(r.num)]=1;if(r.u)users[r.u]=1});
+    var have={};S.tickets.forEach(function(t){have[nnum(t.num)]=1});
+    var add=rows.filter(function(r){return r.u&&!have[nnum(r.num)]}),skip=rows.filter(function(r){return !r.u});
+    var miss=S.tickets.filter(function(t){return t.by!=="simulação"&&!inRep[nnum(t.num)]});
+    var h='<h2 style="font-size:17px;margin-top:12px">Encontrados no relatório: '+rows.length+'</h2><p class="h">Já estão no jogo: '+(rows.length-add.length-skip.length)+(skip.length?' · sem nome reconhecido (ignorados): '+skip.length:'')+'</p>';
+    h+='<h2 style="font-size:16px;margin-top:10px">Adicionar ao jogo ('+add.length+')</h2>'+(add.length?add.map(function(r,i){return '<label class="ck"><input type="checkbox" class="cadd" data-i="'+i+'" checked> #'+esc(r.num)+' · '+esc(r.name)+'</label>'}).join(""):'<p class="h">Nada novo para adicionar.</p>');
+    h+='<h2 style="font-size:16px;margin-top:10px">No jogo, mas fora do relatório ('+miss.length+')</h2>'+(miss.length?'<p class="h">O Thiago chama a pessoa para a sala de reunião e remove o chamado.</p>'+miss.map(function(t,i){var ok=!!users[t.u];return '<label class="ck"><input type="checkbox" class="cdel" data-i="'+i+'"'+(ok?' checked':'')+'> #'+esc(t.num)+' · '+esc(t.name)+(ok?'':' <small style="color:#9fb0d6">(a pessoa não aparece no relatório)</small>')+'</label>'}).join(""):'<p class="h">Todos os chamados do jogo estão no relatório.</p>');
+    $("rres").innerHTML=h+'<div class="fl"><button class="btn" id="rapply">Aplicar</button></div>';
+    $("rapply").onclick=function(){
+      var a=[],d=[];Array.prototype.forEach.call(document.querySelectorAll(".cadd"),function(c){if(c.checked){var r=add[+c.getAttribute("data-i")];a.push({num:r.num,u:r.u})}});
+      Array.prototype.forEach.call(document.querySelectorAll(".cdel"),function(c){if(c.checked)d.push(miss[+c.getAttribute("data-i")].id)});
+      if(!a.length&&!d.length)return msg("Nada selecionado.");
+      if(d.length&&!confirm("Remover "+d.length+" chamado(s) do jogo? O Thiago vai cobrar as pessoas na sala de reunião."))return;
+      msg("Aplicando…",true);
+      call({a:"relatorio",add:a,remove:d},function(st,j){if(st!==200)return msg(j.error||"Não foi possível aplicar.");
+        var o=j.out||{};closeModal();logIt("Relatório aplicado: "+(o.added||0)+" adicionados e "+(o.removed||0)+" removidos.")})}}}
 function usersModal(m,ok){
   var rows=USERS.map(function(u,i){return '<div class="urow" data-i="'+i+'"><input type="text" class="un" value="'+esc(u.name)+'" maxlength="14" aria-label="Nome"><span class="ul">'+esc(u.u)+'</span>'+
     '<select class="ur" aria-label="Perfil"><option value="user"'+(u.role==="user"?" selected":"")+'>Comum</option><option value="admin"'+(u.role==="admin"?" selected":"")+'>Admin</option></select>'+
@@ -1529,7 +1744,7 @@ if(!S.log.length)logIt("O andar está aberto. Dá uma olhada em quem está dormi
 $("log").innerHTML=S.log.map(function(l){return "<div>"+l+"</div>"}).join("");
 requestAnimationFrame(loop);
 pull();setInterval(pull,30000);document.addEventListener("visibilitychange",function(){if(!document.hidden)pull()});
-window.__andar={TH:function(){return TH},PRN:function(){return PRN},R:function(){return R},EL:function(){return EL},S:function(){return S},ticket:ticket,reject:reject,modeOf:modeOf,pull:pull,tok:function(){return tok}};
+window.__andar={TH:function(){return TH},PRN:function(){return PRN},R:function(){return R},EL:function(){return EL},S:function(){return S},ticket:ticket,reject:reject,modeOf:modeOf,pull:pull,cam:function(w){return camStart(w)},CAM:function(){return CAM},callThiagoScene:callThiagoScene,TH2:TH,tok:function(){return tok}};
 })();
 </script>
 </body>

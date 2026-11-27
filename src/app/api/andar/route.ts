@@ -22,9 +22,11 @@ const TOKEN_TTL = 12 * 3600 * 1000;
 const MAX_DESKS = 7;
 
 type Role = "admin" | "user";
-interface User { u: string; name: string; role: Role; desk: number; salt: string; h: string; must: boolean }
-interface Ticket { id: string; num: string; u: string; name: string; by: string; ts: number; dk: string; wk: string; rj?: number }
-interface Doc { v: 1; rev?: number; users: User[]; tickets: Ticket[] }
+interface User { u: string; name: string; role: Role; desk: number; salt: string; h: string; must: boolean; medals?: number }
+interface Ticket { id: string; num: string; u: string; name: string; by: string; ts: number; dk: string; wk: string; rj?: number; fixed?: number }
+/** Acontecimentos que todos os aparelhos encenam (chamar o Thiago, auditoria do relatório). */
+interface Ev { id: string; type: "chamar" | "auditoria"; u: string; ts: number; nums?: string[] }
+interface Doc { v: 1; rev?: number; lastWk?: string; users: User[]; tickets: Ticket[]; events?: Ev[] }
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -97,9 +99,10 @@ function json(status: number, body: unknown): Response {
 }
 function publicState(doc: Doc) {
   return {
-    users: doc.users.map((x) => ({ u: x.u, name: x.name, role: x.role, desk: x.desk })),
+    users: doc.users.map((x) => ({ u: x.u, name: x.name, role: x.role, desk: x.desk, medals: x.medals || 0 })),
     tickets: doc.tickets,
     rev: doc.rev || 0,
+    events: (doc.events || []).filter((e) => e.ts > Date.now() - 10 * 60000),
     wk: weekKey(),
     dk: dayKey(),
     now: Date.now(),
@@ -115,10 +118,34 @@ async function writeDoc(doc: Doc, etag: string | null): Promise<void> {
   await getCloudStore().write(PATH, enc.encode(JSON.stringify(doc)), "application/json", etag);
 }
 
+/** Virou a semana: quem mais fechou chamados na semana que passou ganha uma medalha (empate: todos os empatados). */
+function rollWeek(doc: Doc): boolean {
+  const wk = weekKey();
+  if (!doc.lastWk) { doc.lastWk = wk; return true; }
+  if (doc.lastWk === wk) return false;
+  const cnt: Record<string, number> = {};
+  doc.tickets.filter((t) => t.wk === doc.lastWk).forEach((t) => { cnt[t.u] = (cnt[t.u] || 0) + 1; });
+  const max = Math.max(0, ...Object.values(cnt));
+  if (max > 0) {
+    Object.keys(cnt).forEach((login) => {
+      const u = doc.users.find((x) => x.u === login);
+      if (u && cnt[login] === max) u.medals = (u.medals || 0) + 1;
+    });
+  }
+  doc.lastWk = wk;
+  return true;
+}
+function pushEvent(doc: Doc, type: Ev["type"], u: string, nums?: string[]) {
+  const evs = (doc.events || []).filter((e) => e.ts > Date.now() - 10 * 60000);
+  evs.push({ id: "e" + randomBytes(5).toString("hex"), type, u, ts: Date.now(), nums });
+  doc.events = evs;
+}
+
 /** Lê, aplica a mudança e grava; se outro aparelho gravou no meio, tenta de novo. */
 async function mutate<T>(fn: (doc: Doc) => T): Promise<{ doc: Doc; out: T }> {
   for (let i = 0; i < 5; i++) {
     const { doc, etag } = await readDoc(true);
+    rollWeek(doc);
     const out = fn(doc);
     doc.rev = (doc.rev || 0) + 1;
     // Mantém só 60 dias de histórico.
@@ -153,7 +180,10 @@ export async function GET(): Promise<Response> {
     const { doc, etag } = await readDoc(false);
     if (etag === null) {
       // Primeiro acesso: grava os usuários iniciais.
-      try { await writeDoc(doc, null); } catch { /* outro aparelho já criou */ }
+      try { doc.lastWk = weekKey(); await writeDoc(doc, null); } catch { /* outro aparelho já criou */ }
+    } else if (doc.lastWk !== weekKey()) {
+      const r = await mutate(() => true);
+      return json(200, publicState(r.doc));
     }
     return json(200, publicState(doc));
   } catch (e) {
@@ -174,7 +204,7 @@ export async function POST(req: Request): Promise<Response> {
       const f = fails.get(login);
       if (f && f.until > Date.now()) return json(429, { error: "Muitas tentativas. Aguarde alguns segundos." });
       const { doc, etag } = await readDoc(true);
-      if (etag === null) { try { await writeDoc(doc, null); } catch { /* ok */ } }
+      if (etag === null) { try { doc.lastWk = weekKey(); await writeDoc(doc, null); } catch { /* ok */ } }
       const u = doc.users.find((x) => x.u === login);
       const ok = !!u && (() => { const x = Buffer.from(hashPw(str("p", 200), u.salt)), y = Buffer.from(u.h); return x.length === y.length && timingSafeEqual(x, y); })();
       if (!u || !ok) {
@@ -237,6 +267,27 @@ export async function POST(req: Request): Promise<Response> {
       });
     }
 
+    if (a === "concluir") {
+      const id = str("id", 40);
+      return await run((doc, self) => {
+        const t = doc.tickets.find((x) => x.id === id);
+        if (!t) throw new Fail(404, "Chamado não encontrado.");
+        if (t.u !== self.u && self.role !== "admin") throw new Fail(403, "Só o dono do chamado pode concluí-lo.");
+        if (!t.rj || t.fixed) throw new Fail(400, "Esse chamado não está rejeitado.");
+        t.fixed = Date.now();
+        return true;
+      });
+    }
+
+    if (a === "chamar") {
+      return await run((doc, self) => {
+        const last = (doc.events || []).filter((e) => e.type === "chamar" && e.u === self.u).sort((x, y) => y.ts - x.ts)[0];
+        if (last && Date.now() - last.ts < 4 * 60000) throw new Fail(429, "Você já chamou o Thiago agora há pouco. Aguarde alguns minutos.");
+        pushEvent(doc, "chamar", self.u);
+        return true;
+      });
+    }
+
     // Ações só de administrador.
     if (!isAdmin) throw new Fail(403, "Apenas administradores podem fazer isso.");
 
@@ -255,8 +306,37 @@ export async function POST(req: Request): Promise<Response> {
       return await run((doc) => {
         const t = doc.tickets.find((x) => x.id === id);
         if (!t) throw new Fail(404, "Chamado não encontrado.");
+        if (t.rj && !t.fixed) return true;
         t.rj = Date.now();
+        delete t.fixed;
         return true;
+      });
+    }
+
+    if (a === "relatorio") {
+      const add = Array.isArray(b.add) ? (b.add as { num?: unknown; u?: unknown }[]).slice(0, 300) : [];
+      const remove = Array.isArray(b.remove) ? (b.remove as unknown[]).map((x) => String(x)).slice(0, 300) : [];
+      return await run((doc) => {
+        const wk = weekKey(), dk = dayKey();
+        let added = 0, removed = 0;
+        for (const it of add) {
+          const num = String(it.num ?? "").trim().slice(0, 20), login = String(it.u ?? "");
+          const owner = doc.users.find((x) => x.u === login);
+          if (!owner || !NUM_RE.test(num)) continue;
+          if (doc.tickets.some((t) => t.wk === wk && t.num.toLowerCase() === num.toLowerCase())) continue;
+          doc.tickets.push({ id: "t" + randomBytes(5).toString("hex"), num, u: owner.u, name: owner.name, by: "relatório", ts: Date.now(), dk, wk });
+          added++;
+        }
+        const byUser: Record<string, string[]> = {};
+        for (const id of remove) {
+          const t = doc.tickets.find((x) => x.id === id);
+          if (!t) continue;
+          (byUser[t.u] = byUser[t.u] || []).push(t.num);
+          doc.tickets = doc.tickets.filter((x) => x.id !== id);
+          removed++;
+        }
+        Object.keys(byUser).forEach((login) => pushEvent(doc, "auditoria", login, byUser[login]));
+        return { added, removed };
       });
     }
 
