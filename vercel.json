@@ -10,6 +10,10 @@
       ]
     },
     {
+      "source": "/(sw.js|manifest.webmanifest)",
+      "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+    },
+    {
       "source": "/(|ranking|painel|andar-da-ti.html)",
       "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
     }

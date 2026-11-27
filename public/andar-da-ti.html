@@ -2,7 +2,13 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sala da TI">
 <meta name="theme-color" content="#0c1226">
 <title>Sala da TI</title>
 <style>
@@ -14,7 +20,7 @@
 html,body{height:100%;overflow:hidden;background:#05070f;color:#fff;font-family:"Trebuchet MS","Segoe UI",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .tab{font-variant-numeric:tabular-nums}
-#stage{position:absolute;left:0;top:0;width:1280px;height:800px;transform-origin:0 0;overflow:hidden;
+#stage{position:fixed;left:0;top:0;width:1280px;height:800px;transform-origin:0 0;overflow:hidden;
   background:radial-gradient(ellipse 70% 60% at 35% 40%,#16224a 0%,#0b1124 70%,#070a16 100%)}
 
 /* ----- painéis no estilo "hotel": borda grossa, brilho interno ----- */
@@ -107,6 +113,7 @@ kbd{background:#26346b;border-radius:5px;padding:1px 6px;font-size:12px}
 .log div{border-bottom:1px solid rgba(255,255,255,.06);padding:2px 0}.log b{color:#fff}
 html.mob,html.mob body{height:auto;overflow:auto}
 body{touch-action:manipulation}#cv{-webkit-user-select:none;user-select:none}
+body.mob{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 body.mob #stage{position:relative;left:auto;top:auto;width:100%;height:auto;transform:none!important;overflow:visible;padding-bottom:18px}
 body.mob #head{position:relative;left:auto;right:auto;top:auto;height:auto;flex-wrap:wrap;padding:8px 10px;gap:8px}
 body.mob #logo{height:40px;font-size:20px;padding:0 12px}
@@ -1950,20 +1957,22 @@ setInterval(function(){if(cur&&Date.now()-lastAct>20*60000)logout()},30000);
 /* ============================== Escala, relógio e laço ============================== */
 function setFloor(n){ui.floor=n;Array.prototype.forEach.call(document.querySelectorAll(".tabb"),function(x){x.classList.toggle("on",+x.getAttribute("data-f")===n)})}
 function fit(){
-  var mob=innerWidth<820||innerWidth/innerHeight<1.05,st=$("stage"),ch=ui.mob!==mob;ui.mob=mob;
+  var mob=innerWidth<820||innerWidth/innerHeight<1.05||innerHeight<500,st=$("stage"),ch=ui.mob!==mob;ui.mob=mob;
   document.documentElement.classList.toggle("mob",mob);document.body.classList.toggle("mob",mob);
   var s=1;
   if(mob){st.style.transform=""}
   else{s=Math.min(innerWidth/1280,innerHeight/800);st.style.transform="translate("+((innerWidth-1280*s)/2)+"px,"+((innerHeight-800*s)/2)+"px) scale("+s+")"}
   ui.k=s;
-  var cv=$("cv"),dpr=Math.min(2,window.devicePixelRatio||1),r=cv.getBoundingClientRect(),eff=(r.width||CW*s)/CW,k=Math.max(.5,eff*dpr);
+  var cv=$("cv"),dpr=Math.min(ui.touch?1.5:2,window.devicePixelRatio||1),r=cv.getBoundingClientRect(),eff=(r.width||CW*s)/CW,k=Math.max(.5,eff*dpr);
   if(mob&&ui.floor===-1)setFloor(0);
   var all=ui.floor===0;$("room").classList.toggle("all",all);
   cv.width=Math.round(CW*k);cv.height=Math.round(CH*(all?3:1)*k);cx2=cv.getContext("2d");cx2.setTransform(k,0,0,k,0,0);cx2.imageSmoothingEnabled=false;
   LS=ui.floor===-1?Math.min(2.2,Math.max(1,.95/(eff*CS))):Math.min(1.7,Math.max(1,.9/eff));
   if(ch&&S)refresh();
 }
+ui.touch=("ontouchstart" in window)||navigator.maxTouchPoints>0;
 addEventListener("resize",fit);
+if("serviceWorker" in navigator&&location.protocol==="https:")addEventListener("load",function(){try{navigator.serviceWorker.register("/sw.js")}catch(e){}});
 function clockTick(){if(S.weekKey!==weekKey()){newWeek()}else if(S.dayKey!==dayKey()){newDay()}
   var d=new Date();$("clock").textContent=d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
   var dow=d.getDay(),sat=new Date(d);sat.setDate(d.getDate()-((dow+6)%7));var fri=new Date(sat);fri.setDate(sat.getDate()+4);
@@ -1985,7 +1994,7 @@ if(!S.log.length)logIt("O andar está aberto. Dá uma olhada em quem está dormi
 $("log").innerHTML=S.log.map(function(l){return "<div>"+l+"</div>"}).join("");
 requestAnimationFrame(loop);
 pull();setInterval(pull,30000);document.addEventListener("visibilitychange",function(){if(!document.hidden)pull()});
-window.__andar={ghost:function(a){GHOSTS=a||[]},objs:function(){return LASTOBJS},assignDyn:assignDyn,theme:function(t){ui.theme=t;tfx.length=0;conf.length=0},TIDnow:function(){return TID},themeAt:themeAt,TH:function(){return TH},PRN:function(){return PRN},R:function(){return R},EL:function(){return EL},S:function(){return S},ticket:ticket,reject:reject,modeOf:modeOf,pull:pull,cam:function(w){return camStart(w)},CAM:function(){return CAM},callThiagoScene:callThiagoScene,TH2:TH,tok:function(){return tok}};
+window.__andar={upd:function(d){update(d)},counts:function(){return {sp:sparks.length,fl:floats.length,cf:conf.length,tfx:tfx.length,seenT:Object.keys(seenT).length,logs:S.log.length}},ghost:function(a){GHOSTS=a||[]},objs:function(){return LASTOBJS},assignDyn:assignDyn,theme:function(t){ui.theme=t;tfx.length=0;conf.length=0},TIDnow:function(){return TID},themeAt:themeAt,TH:function(){return TH},PRN:function(){return PRN},R:function(){return R},EL:function(){return EL},S:function(){return S},ticket:ticket,reject:reject,modeOf:modeOf,pull:pull,cam:function(w){return camStart(w)},CAM:function(){return CAM},callThiagoScene:callThiagoScene,TH2:TH,tok:function(){return tok}};
 })();
 </script>
 </body>
