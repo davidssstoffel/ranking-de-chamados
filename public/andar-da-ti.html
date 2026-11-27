@@ -162,7 +162,6 @@ body.mob #panel{width:100%}
   <aside id="side" class="pnl">
     <h2>Ranking da semana</h2>
     <div id="list"></div>
-        <div id="legend"></div>
   </aside>
   <div id="feed"></div>
 </div>
@@ -1596,7 +1595,7 @@ function refresh(){
     b.onclick=function(){ui.sel=ui.sel===h.id?null:h.id;refresh()};
     box.appendChild(b);
   });
-  $("legend").innerHTML="Semana: <b>1</b> acorda · <b>2</b> PC · <b>3</b> digita · <b>4</b> telefone · <b>5</b> chamados · <b>6</b> racks · <b>7</b> ajuda · <b>8</b> café · <b>10</b> ouro · <b>12+</b> lendário";
+  if($("legend"))$("legend").innerHTML="Semana: <b>1</b> acorda · <b>2</b> PC · <b>3</b> digita · <b>4</b> telefone · <b>5</b> chamados · <b>6</b> racks · <b>7</b> ajuda · <b>8</b> café · <b>10</b> ouro · <b>12+</b> lendário";
   buildPanelHeroes();
 }
 function buildPanelHeroes(){
