@@ -170,6 +170,7 @@ body.mob #umenu{position:fixed;left:8px;right:8px;top:48px;min-width:0;max-heigh
     <span id="clock" class="tab"></span>
     <button class="chip" id="bTix" title="Ver os chamados da semana">🧾 Chamados</button>
     <div id="acct"></div>
+    <button class="chip" id="bSnd" title="Som do aviso da coroação (liga/desliga)">🔊</button>
     <button class="chip" id="bFull" title="Tela cheia (tecla F)">⛶</button>
   </div>
   <div id="room"><canvas id="cv"></canvas></div>
@@ -1898,7 +1899,36 @@ function fit(){
 ui.touch=("ontouchstart" in window)||navigator.maxTouchPoints>0;
 addEventListener("resize",fit);addEventListener("orientationchange",function(){setTimeout(fit,250)});setTimeout(fit,700);
 if("serviceWorker" in navigator&&location.protocol==="https:")addEventListener("load",function(){try{navigator.serviceWorker.register("/sw.js")}catch(e){}});
-function clockTick(){if(S.weekKey!==weekKey()){newWeek()}else if(S.dayKey!==dayKey()){newDay()}
+
+/* ====== musiquinha de aviso: 1 minuto antes da coroação (sexta 14:29, horário de São Paulo) ====== */
+var AU={ctx:null,on:true,played:""};
+try{AU.on=localStorage.getItem("andar-som")!=="0"}catch(e){}
+function auCtx(){try{if(!AU.ctx){var C=window.AudioContext||window.webkitAudioContext;if(!C)return null;AU.ctx=new C()}
+  if(AU.ctx.state==="suspended")AU.ctx.resume();return AU.ctx}catch(e){return null}}
+function jingle(){
+  var c=auCtx();if(!c||c.state!=="running")return false;
+  var N={C4:261.6,D4:293.7,E4:329.6,F4:349.2,G4:392,A4:440,B4:493.9,C5:523.3,D5:587.3,E5:659.3,G5:784,C6:1046.5};
+  var mel=[["G4",.2],["C5",.2],["E5",.2],["G5",.45],["E5",.2],["G5",.6],
+           ["F4",.2],["A4",.2],["C5",.2],["F4",.2],["A4",.2],["C5",.5],["D5",.2],["B4",.2],["G4",.6],
+           ["C5",.2],["E5",.2],["G5",.2],["C6",.5],["G5",.25],["E5",.25],["C5",.9]];
+  var t=c.currentTime+.1;
+  mel.forEach(function(n){var o=c.createOscillator(),g=c.createGain(),f=N[n[0]];
+    o.type="triangle";o.frequency.value=f;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.22,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+n[1]*1.15);
+    var o2=c.createOscillator(),g2=c.createGain();o2.type="square";o2.frequency.value=f/2;
+    g2.gain.setValueAtTime(0,t);g2.gain.linearRampToValueAtTime(.05,t+.02);g2.gain.exponentialRampToValueAtTime(.001,t+n[1]);
+    o.connect(g);g.connect(c.destination);o2.connect(g2);g2.connect(c.destination);
+    o.start(t);o.stop(t+n[1]*1.2);o2.start(t);o2.stop(t+n[1]*1.1);t+=n[1]});
+  return true}
+function auBtn(){var b=$("bSnd");if(b)b.textContent=AU.on?"🔊":"🔇"}
+function auCheck(){
+  if(!AU.on)return;
+  var d=spDate(wallMs()),m=d.getHours()*60+d.getMinutes(),dk=dayKey();
+  if(d.getDay()===5&&m===869&&AU.played!==dk&&S.crownDay!==dk){var l=ranked()[0];if(l&&l.week>0&&jingle())AU.played=dk}}
+$("bSnd").onclick=function(){AU.on=!AU.on;try{localStorage.setItem("andar-som",AU.on?"1":"0")}catch(e){}auBtn();if(AU.on){auCtx();jingle()}};
+["pointerdown","keydown","touchstart"].forEach(function(ev){addEventListener(ev,function(){if(AU.on)auCtx()},{passive:true})});
+auBtn();
+function clockTick(){auCheck();if(S.weekKey!==weekKey()){newWeek()}else if(S.dayKey!==dayKey()){newDay()}
   var d=new Date();$("clock").textContent=d.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});
   var dow=d.getDay(),sat=new Date(d);sat.setDate(d.getDate()-((dow+6)%7));var fri=new Date(sat);fri.setDate(sat.getDate()+4);
   var f=function(x){return ("0"+x.getDate()).slice(-2)+"/"+("0"+(x.getMonth()+1)).slice(-2)};$("wk").textContent="semana seg "+f(sat)+" – sex "+f(fri);
@@ -1911,7 +1941,7 @@ if(!S.log.length)logIt("O andar está aberto. Dá uma olhada em quem está dormi
 $("log").innerHTML=S.log.map(function(l){return "<div>"+l+"</div>"}).join("");
 requestAnimationFrame(loop);
 pull();setInterval(pull,5000);setTimeout(function(){if(!SIM.on){try{var c=JSON.parse(localStorage.getItem(STKEY)||"null");if(c&&c.users)applyState(c);else applyState({users:["Daniel","David","Gustavo","Samuel","Taynara"].map(function(n,i){return {u:n.toLowerCase(),name:n,role:"user",desk:i,medals:0}}),tickets:[],events:[]})}catch(e){}}},3500);document.addEventListener("visibilitychange",function(){if(!document.hidden)pull()});
-window.__andar={reset:function(){SIM.round=-1},clk:function(){return CLK},fix:function(ms){CLK.fixed=ms},adv:function(){simAdvance()},pullNow:function(){pull()},state:function(){return JSON.stringify({time:time,steps:SIM.steps,round:SIM.round,tp:SIM.tp,heroes:S.heroes,PRN:PRN,TH:TH,CAM:CAM,EL:EL,R:R,sparks:sparks,floats:floats,conf:conf,tfx:tfx,ELV:ELV,cof:ui.cof,royal:S.royal,cd:S.crownDay,sd:S.scoldDay,later:SIM.later.length,prnT:prnT,camT:camT,bossT:bossT,crown:crownId,TID:TID})},SIM:function(){return SIM},upd:function(d){update(d)},counts:function(){return {sp:sparks.length,fl:floats.length,cf:conf.length,tfx:tfx.length,seenT:Object.keys(seenT).length,logs:S.log.length}},ghost:function(a){GHOSTS=a||[]},objs:function(){return LASTOBJS},assignDyn:assignDyn,theme:function(t){ui.theme=t;tfx.length=0;conf.length=0},TIDnow:function(){return TID},themeAt:themeAt,TH:function(){return TH},PRN:function(){return PRN},R:function(){return R},EL:function(){return EL},S:function(){return S},ticket:ticket,reject:reject,modeOf:modeOf,pull:pull,cam:function(w){return camStart(w)},CAM:function(){return CAM},callThiagoScene:callThiagoScene,TH2:TH,tok:function(){return tok}};
+window.__andar={jingle:jingle,AU:AU,reset:function(){SIM.round=-1},clk:function(){return CLK},fix:function(ms){CLK.fixed=ms},adv:function(){simAdvance()},pullNow:function(){pull()},state:function(){return JSON.stringify({time:time,steps:SIM.steps,round:SIM.round,tp:SIM.tp,heroes:S.heroes,PRN:PRN,TH:TH,CAM:CAM,EL:EL,R:R,sparks:sparks,floats:floats,conf:conf,tfx:tfx,ELV:ELV,cof:ui.cof,royal:S.royal,cd:S.crownDay,sd:S.scoldDay,later:SIM.later.length,prnT:prnT,camT:camT,bossT:bossT,crown:crownId,TID:TID})},SIM:function(){return SIM},upd:function(d){update(d)},counts:function(){return {sp:sparks.length,fl:floats.length,cf:conf.length,tfx:tfx.length,seenT:Object.keys(seenT).length,logs:S.log.length}},ghost:function(a){GHOSTS=a||[]},objs:function(){return LASTOBJS},assignDyn:assignDyn,theme:function(t){ui.theme=t;tfx.length=0;conf.length=0},TIDnow:function(){return TID},themeAt:themeAt,TH:function(){return TH},PRN:function(){return PRN},R:function(){return R},EL:function(){return EL},S:function(){return S},ticket:ticket,reject:reject,modeOf:modeOf,pull:pull,cam:function(w){return camStart(w)},CAM:function(){return CAM},callThiagoScene:callThiagoScene,TH2:TH,tok:function(){return tok}};
 })();
 </script>
 </body>
