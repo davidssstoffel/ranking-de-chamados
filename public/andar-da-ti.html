@@ -1272,6 +1272,7 @@ function elUpdate(dt){
 }
 function update(dt){
   time+=dt;
+  if(!synced&&time<6)return; /* espera o 1º dado do servidor: todos os aparelhos começam do mesmo estado, sem animações de abertura */
   elUpdate(dt);pacUpdate(dt);prnUpdate(dt);thUpdate(dt);camUpdate(dt);bossT-=dt;if(bossT<=0){bossT=5;bossCheck()}
   S.heroes.forEach(function(h){
     var s=seatOf(h.desk),desired=modeOf(h);
@@ -1298,7 +1299,8 @@ function update(dt){
       if(h.mode!==desired){
         var prev=h.mode;h.mode=desired;h.satK="type";h.satT=2.5;
         if(prev&&!h.fire){if(desired==="idle"&&prev==="sleep")setReact(h,"wake");else if(desired==="work")setReact(h,"idea");logIt("<b>"+esc(h.name)+"</b> "+TL[desired]+".")}
-        if(away){h.standT=prev?(h.stag||.9):0;h.stag=0}
+        if(away){h.standT=prev?(h.stag||.9):2+(h.desk||0)*4;h.stag=0}
+        if(!prev)h.sayNext=10+(h.desk||0)*5;
       }
       if(away){
         if(need){
