@@ -1104,7 +1104,13 @@ function pickStation(h){
 }
 
 /* ============================== Atualização ============================== */
-function say(h,txt,dur,force){if(!force&&(h.say||h.sayCool>0))return;h.say=txt;h.sayT=Math.max(dur||4.5,2.4+(txt||"").length*.07);h.sayCool=h.sayT+8+rnd()*6}
+/* balões da equipe: um de cada vez na tela, com folga entre eles para dar tempo de ler (force===true: cena roteirizada; 2: espera a vez) */
+var GNEXT=0,SAYQ=[],SAYGAP=2.8;
+function sayPut(h,txt,dur){h.say=txt;h.sayT=Math.max(dur||4.5,2.4+(txt||"").length*.07);h.sayCool=h.sayT+8+rnd()*6;GNEXT=time+h.sayT+SAYGAP}
+function say(h,txt,dur,force){if(!force&&(h.say||h.sayCool>0))return;
+  if(force!==true&&time<GNEXT){if(force===2&&SAYQ.length<3)SAYQ.push({h:h,t:txt,d:dur});return}
+  sayPut(h,txt,dur)}
+function sayDrain(){if(!SAYQ.length||time<GNEXT)return;var q=SAYQ.shift();if(S.heroes.indexOf(q.h)>=0&&!q.h.say)sayPut(q.h,q.t,q.d)}
 function setReact(h,type,d){h.react={type:type,t:d||1.4}}
 function goStation(h,st){h.last=st.id;h.path=routeToStation(h,st);h.target=st;h.loc="away";h.returning=false;h.act=null}
 function pick(L){return L[(rnd()*L.length)|0]}
@@ -1217,7 +1223,7 @@ function simBegin(round){
   SIM.round=round;SIM.A=round*RLEN;SIM.steps=0;time=0;SIM.later=[];QUIET=false;
   var sd=(Math.imul(round,2654435761)>>>0);rnd=mkRng(sd^0xA5A5A5A5);rfx=mkRng(sd^0x3C6EF372);
   var o=JSON.parse(INIT);PRN=o.PRN;TH=o.TH;CAM=o.CAM;EL=o.EL;ELFAKE=o.ELFAKE;THFAKE=o.THFAKE;ELV=o.ELV;
-  R=[];prnT=600+rnd()*1400;runT=3;bossT=3;camT=900+rnd()*1200;BUBQ=[];
+  R=[];prnT=600+rnd()*1400;runT=3;bossT=3;GNEXT=0;SAYQ=[];camT=900+rnd()*1200;BUBQ=[];
   sparks=[];floats=[];conf=[];tfx=[];ui.cof=0;
   SIM.wk=weekKey(SIM.A);SIM.dk=dayKey(SIM.A);
   S.heroes=USERS.map(function(u){var h=mkHero(u.name,u.desk,0,0);h.id="h"+u.desk;h.medals=u.medals||0;return h});
@@ -1263,7 +1269,7 @@ function simSetState(st){
   else{simBegin(SIM.round);simAdvance()}
 }
 function update(dt){
-  elUpdate(dt);prnUpdate(dt);thUpdate(dt);camUpdate(dt);bossT-=dt;if(bossT<=0){bossT=5;bossCheck()}
+  elUpdate(dt);prnUpdate(dt);sayDrain();thUpdate(dt);camUpdate(dt);bossT-=dt;if(bossT<=0){bossT=5;bossCheck()}
   S.heroes.forEach(function(h){
     var s=seatOf(h.desk),desired=modeOf(h);
     if(h.fire===1)desired="idle";else if(h.fire===2)desired="work";
@@ -1273,7 +1279,7 @@ function update(dt){
     if(h.sayCool>0)h.sayCool-=dt;
     h.sayNext-=dt;if(h.sayT>0){h.sayT-=dt;if(h.sayT<=0)h.say=null}
     if(h.react){h.react.t-=dt;if(h.react.t<=0)h.react=null}
-    if(h.replyT>0){h.replyT-=dt;if(h.replyT<=0)say(h,pick(SAY.thanks),3.4)}
+    if(h.replyT>0){h.replyT-=dt;if(h.replyT<=0)say(h,pick(SAY.thanks),3.4,2)}
     if(h.fire===1&&rfx()<dt*7){var m1=monP(h);sparks.push({x:m1[0]+(rfx()-.5)*14,y:m1[1]-8,vx:(rfx()-.5)*14,vy:-26-rfx()*20,g:-8,t:.9+rfx()*.5,c:"#8a8a96",s:6})}
     if(h.fire===2&&h.loc==="seat"){
       if(h.extT==null){h.extT=3.4;say(h,"Chamado fechado! Apagando o fogo!",3.6,true)}
@@ -1303,8 +1309,8 @@ function update(dt){
       }else if(desired==="phone"||desired==="msg"){
         h.satT-=dt;
         if(h.satT<=0){
-          if(h.satK==="ring"){h.satK="call";h.satT=6.5+rnd()*2.5;say(h,pick(SAY.phone),4.5,true)}
-          else if(h.satK==="call"){h.satK="type";h.satT=desired==="msg"?8+rnd()*3:10+rnd()*4;if(desired==="msg")say(h,pick(SAY.msg),4.5,true)}
+          if(h.satK==="ring"){h.satK="call";h.satT=6.5+rnd()*2.5;say(h,pick(SAY.phone),4.5,2)}
+          else if(h.satK==="call"){h.satK="type";h.satT=desired==="msg"?8+rnd()*3:10+rnd()*4;if(desired==="msg")say(h,pick(SAY.msg),4.5,2)}
           else{h.satK="ring";h.satT=1.6;setReact(h,"ring",1.6)}
         }
       }else if(h.sayNext<=0){h.sayNext=h.fire===1?10+rnd()*6:16+rnd()*10;var L=h.fire===1?SAY.fire:(desired==="sleep"?null:SAY[desired]);if(L)say(h,pick(L),4.5)}
@@ -1555,7 +1561,7 @@ function ticketQ0(id,n){var d=(S.delay||0)*1000,h=find(id);if(d>0&&h){logIt("Cha
 function reject(id,fromServer){
   var h=find(id);if(!h)return;
   if(!fromServer){h.week=Math.max(0,h.week-1);h.today=Math.max(0,h.today-1);h.times.pop()}h.rej++;
-  h.fire=1;h.extT=null;setReact(h,"rej",1.6);say(h,pick(SAY.fire),4.5,true);
+  h.fire=1;h.extT=null;setReact(h,"rej",1.6);say(h,pick(SAY.fire),4.5,2);
   logIt("<b>"+esc(h.name)+"</b> teve um chamado rejeitado: o computador pegou fogo!");save();refresh();
 }
 function newWeek(){S.royal=null;S.tickets=[];TH.q.length=0;S.weekKey=weekKey();S.dayKey=dayKey();S.heroes.forEach(function(h){h.week=0;h.today=0;h.times=[];h.fire=0;h.extT=null;h.coffeed=false;h.rej=0});logIt("Nova semana: ranking e animações recomeçam do zero.");save();refresh()}
