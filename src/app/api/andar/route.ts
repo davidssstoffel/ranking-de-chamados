@@ -288,6 +288,19 @@ export async function POST(req: Request): Promise<Response> {
       });
     }
 
+    if (a === "rejeitar") {
+      const id = str("id", 40);
+      return await run((doc, self) => {
+        const t = doc.tickets.find((x) => x.id === id);
+        if (!t) throw new Fail(404, "Chamado não encontrado.");
+        if (t.u !== self.u && self.role !== "admin") throw new Fail(403, "Você só pode rejeitar chamados atribuídos a você.");
+        if (t.rj && !t.fixed) return true;
+        t.rj = Date.now();
+        delete t.fixed;
+        return true;
+      });
+    }
+
     // Ações só de administrador.
     if (!isAdmin) throw new Fail(403, "Apenas administradores podem fazer isso.");
 
@@ -297,18 +310,6 @@ export async function POST(req: Request): Promise<Response> {
         const n = doc.tickets.length;
         doc.tickets = doc.tickets.filter((t) => t.id !== id);
         if (doc.tickets.length === n) throw new Fail(404, "Chamado não encontrado.");
-        return true;
-      });
-    }
-
-    if (a === "rejeitar") {
-      const id = str("id", 40);
-      return await run((doc) => {
-        const t = doc.tickets.find((x) => x.id === id);
-        if (!t) throw new Fail(404, "Chamado não encontrado.");
-        if (t.rj && !t.fixed) return true;
-        t.rj = Date.now();
-        delete t.fixed;
         return true;
       });
     }

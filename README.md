@@ -11,9 +11,16 @@ medalhas, a coroa de sexta-feira e o chefe Thiago Morais fazem parte do jogo.
 ## Acesso
 
 - Quem não entrou só vê o jogo.
-- Usuário comum: registra chamado para si, conclui de novo um chamado seu rejeitado, chama o Thiago e troca a própria senha.
+- Usuário comum: registra chamado para si, rejeita e conclui de novo os chamados que estão no próprio nome, chama o Thiago e troca a própria senha.
 - Administradores: tudo isso e também rejeitar/excluir chamados, importar o relatório do sistema de chamados e gerenciar usuários.
 - Contas iniciais (senha `123456`, a troca é pedida no primeiro acesso): david, taynara, daniel, gustavo, samuel.
+
+## Temas de datas comemorativas
+
+O cenário muda sozinho pela data (decoração, luzes, toucas nos personagens, partículas): Natal (1/12 a 31/12), Halloween (1/10 a 31/10),
+Ano Novo (1 a 6/1), Carnaval (sexta a quarta de cinzas), Páscoa (semana da Páscoa), Dia da Mulher (6 a 8/3), Dia dos Namorados (8 a 12/6),
+Festa Junina (resto de junho), Independência (1 a 7/9) e Black Friday (4 dias antes a 3 dias depois). As datas ficam em `themeAt` no jogo.
+No painel de testes (tecla `T`) há botões para forçar cada tema, simular uma data e chamar o Danilo (Batman, Superman, sem fantasia, por cada entrada) e o Igor.
 
 ## Variáveis de ambiente
 
