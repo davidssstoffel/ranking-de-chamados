@@ -260,8 +260,8 @@ var SAY={
   help:["Orelhada!","O problema é entre a cadeira e o computador","Resolvido!","Tá cagando na sacola","Deixa que eu resolvo","Reinicia e reza"],
   thanks:["Valeu!","Funcionou!","Você salvou meu dia","Era só isso?"],
   coffee:["Hmm, café!","Agora sim!","Combustível!"],
-  bench:["Montando um PC novo!","Soldando... cuidado, quente!","Esse aqui vai voar!","Crimpando cabo de rede"],
-  ladder:["Trocando a lâmpada do rack!","Passando cabo pelo teto!","Alguém segura a escada!"],
+  bench:["Montando um PC novo!","Esse tava empoeirado","Esse aqui vai voar!","Crimpando cabo de rede"],
+  ladder:["Habilitando ponto de rede","Passando cabo pelo teto!","Alguém segura a escada!"],
   rack:["Trocando um cabo","Rack 3 ok","Conferindo os LEDs","Esse rack tá quente!"],
   printer:["Imprimindo o termo","Papel atolado!","Tinta acabando..."],
   cooler:["Hidratação em dia","Água gelada!"],
@@ -270,6 +270,15 @@ var SAY={
   trophy:["Esse troféu é meu!","Mais uma semana vencida!"],
   dance:["Quem quer mais?","Chamado fechado, pista aberta!","Dancei!"]
 };
+
+/* frases extras do pessoal da TI (v. README): atendimento, impressora, rack e desabafos */
+var QPHONE=["Na minha máquina funciona","Já tentou reiniciar?","Abriu chamado?","O problema está entre a cadeira e o teclado","Aqui tá normal","Tô indo aí, mas já te adianto que é o cabo solto.","Deixa eu adivinhar: você fechou a aba sem salvar?","Tá fora da tomada","Abre chamado.","Reinicia","Não sei sua senha.","É o cabo VGA","Sem chamado, sem milagre.","Calma, respira e abre chamado.","Esqueceu a senha? Novidade.","Você bloqueou a conta de novo? Guerreiro.","Sem chamado, sem senha.","Você não tem acesso","O chamado é simples. Confia!","Digite uma senha de 1 a 6","O PC não tá quebrado, o monitor que tá desligado","O chamado era urgente. A tomada estava desligada."];
+var QHELP=["Aí você me quebra.","Deixa que eu resolvo!","Penso, logo reinicio","Isso aí já era.","Não sei o que fiz, mas voltou","Funcionou na base do ódio e do DHCP.","O problema é DNS. Sempre é DNS","Aparentemente, o cabo precisa estar conectado.","Em nome do pai, do filho e do Espírito SATA. Amém.","Calma, calabreso. Tá atualizando."];
+var QCHAT=["Tô só o pó da rabiola.","Hoje eu tô só o pó do toner.","Eu sou apenas um TI com sonhos de CLT premium.","A vida não é um morango.","É sobre isso... e tá tudo errado.","TI: Tudo Incluso","TI: Tudo Improviso","TI: Tecnologia da Irritação.","A culpa é sempre do TI.","Nem o ChatGPT explica isso","É muita tecnologia para pouca informação","O pobre não tem um minuto de ping","Livrai-nos do malware, amém.","Cérebro deu tela azul","O Wi-Fi foi comprar cigarro","Deu ruim.exe","O notebook pediu aposentadoria pelo INSS.","Caiu o sistema","Lá eleeee","Lá ele, abrindo .exe de desconhecido.","A internet caiu ou o estagiário tropeçou no cabo?","O usuário coringou","Receba! Mais um chamado."];
+SAY.phone=SAY.phone.concat(QPHONE);SAY.help=SAY.help.concat(QHELP);
+SAY.idle=SAY.idle.concat(QCHAT);SAY.work=SAY.work.concat(QCHAT);SAY.type=SAY.type.concat(QCHAT);SAY.msg=SAY.msg.concat(QCHAT,QPHONE);
+SAY.printer=SAY.printer.concat(["Acabou o toner de novo.","Não olha feio pra impressora que ela trava.","A impressora sente medo quando me vê.","A impressora é minha inimiga pessoal.","A impressora é uma entidade do mal.","Estagiário, leva folha pra impressora","Encantador de Impressoras"]);
+SAY.rack=SAY.rack.concat(["O problema é DNS. Sempre é DNS","Aparentemente, o cabo precisa estar conectado.","O Wi-Fi foi comprar cigarro","Em nome do pai, do filho e do Espírito SATA. Amém."]);
 var WALK={roam:["Será que esse rack aguenta?","Esse ar-condicionado tá fraco","Tem cabo solto por aqui..."],help:["Quem precisa de ajuda?","Vou passar na mesa dele"],coffee:["Preciso de café..."],coffee2:["Turbinado!","Agora vai!"],gold:["Brilhando!","Hoje tô imparável"],"super":["Chamado? Já foi!","Fila? Que fila?"]};
 var KEY="andar-da-ti-v5";
 var PROFILES={
@@ -739,7 +748,8 @@ function camUpdate(dt){
   if(CAM.st==="laugh"){
     if(CAM.step===0){CAM.step=1;camSay("HA HA HA HA!",2.6)}
     if(CAM.step===1&&CAM.t>2.7){CAM.step=2;camSay("Kkkkkkk!",2)}
-    if(CAM.t>4.8)camGone()}
+    if(CAM.step===2&&CAM.t>4.8){CAM.step=3;camSay("Sem tempo, irmão.",2.6)}
+    if(CAM.t>7.6)camGone()}
 }
 function capeCam(x,y,col,front){var c=cx2,u=U;c.save();c.translate(Math.round(x),Math.round(y));var w=Math.sin(time*5)*u*.8;
   px(-4.8*u+w,-12*u,9.6*u,11.5*u,col);px(-4.8*u+w,-2.2*u,9.6*u,1.4*u,"rgba(0,0,0,.25)");c.restore()}
@@ -1365,10 +1375,10 @@ function flushBub(){
   L.forEach(function(e){
     c.save();c.translate(e.x0,e.y0);c.scale(LS,LS);c.translate(-e.x0,-e.y0);
     c.font="800 13px Trebuchet MS,sans-serif";
-    var bx=Math.round(e.x0-e.bw/2),by=e.ly-34-e.off;
+    var bx=Math.max(6,Math.min(CW-6-e.bw,Math.round(e.x0-e.bw/2))),by=e.ly-34-e.off;
     c.fillStyle="#fff";rr(bx,by,e.bw,26,9);c.fill();c.strokeStyle="#0a0f20";c.lineWidth=2;c.stroke();
     c.beginPath();c.moveTo(e.x0-5,by+26);c.lineTo(e.x0,e.ly-1);c.lineTo(e.x0+5,by+26);c.closePath();c.fillStyle="#fff";c.fill();c.stroke();
-    c.fillStyle="#17203a";c.textAlign="center";c.fillText(e.text,e.x0,by+18);c.restore()})
+    c.fillStyle="#17203a";c.textAlign="center";c.fillText(e.text,bx+e.bw/2,by+18);c.restore()})
 }
 function scene(){scene1();themeTint();flushBub()}
 function scene1(){
