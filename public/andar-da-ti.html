@@ -377,12 +377,13 @@ function isAway(m){return m==="roam"||m==="help"||m==="coffee"||m==="gold"||m===
 function speedOf(h){var m=modeOf(h);return m==="roam"?1.9:m==="help"?3.0:m==="coffee"?(h.coffeed?4.2:3.0):m==="gold"?4.4:m==="super"?5.4:1.9}
 var crownId=null;function isRoyal(h){return crownId===h.id}
 function medalSvg(n){
-  var star="M12 8.2l1.6 3.3 3.6.5-2.6 2.5.6 3.6L12 16.4l-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z";
-  return "<i class='medal' title='"+n+(n>1?" medalhas":" medalha")+" de campeão da semana'><svg width='18' height='22' viewBox='0 0 24 30' aria-hidden='true'>"+
+  var fs=n>99?6:n>9?8:10.5;
+  return "<i class='medal' title='"+n+(n>1?" vitórias semanais":" vitória semanal")+"'><svg width='22' height='27' viewBox='0 0 24 30' aria-hidden='true'>"+
    "<path d='M5 0h6l3 9-5 2z' fill='#d6334a'/><path d='M19 0h-6l-3 9 5 2z' fill='#2f6fe0'/><path d='M8 0h3l2.2 6.5-2.6 1z' fill='#ff6b81' opacity='.7'/>"+
    "<circle cx='12' cy='18' r='10.5' fill='#8a5a00'/><circle cx='12' cy='18' r='9.3' fill='#ffd24a'/><circle cx='12' cy='18' r='9.3' fill='none' stroke='#fff3b0' stroke-width='1.2' stroke-dasharray='1.6 1.6' opacity='.9'/>"+
-   "<circle cx='12' cy='18' r='6.6' fill='#f0b429' stroke='#b8860b' stroke-width='1'/><path transform='translate(0 6)' d='"+star+"' fill='#fff7cf' stroke='#b8860b' stroke-width='.7' stroke-linejoin='round'/>"+
-   "<path d='M6.3 14.2a7 7 0 0 1 5-3.3' stroke='#fff' stroke-width='1.3' fill='none' stroke-linecap='round' opacity='.7'/></svg>"+(n>1?"<b>×"+n+"</b>":"")+"</i>"}
+   "<circle cx='12' cy='18' r='7' fill='#f0b429' stroke='#b8860b' stroke-width='1'/>"+
+   "<text x='12' y='"+(18+fs*0.36)+"' text-anchor='middle' font-family='Trebuchet MS,Arial,sans-serif' font-weight='900' font-size='"+fs+"' fill='#6b4500' stroke='#fff3b0' stroke-width='.35' paint-order='stroke'>"+n+"</text>"+
+   "<path d='M6.3 14.2a7 7 0 0 1 5-3.3' stroke='#fff' stroke-width='1.3' fill='none' stroke-linecap='round' opacity='.6'/></svg></i>"}
 function badges(h){
   var n=h.today,o=[],t=(h.times||[]).slice().sort(function(a,b){return a-b});
   if(h.fire===1)o.push(["🔥","PC pegando fogo"]);
@@ -1219,7 +1220,7 @@ function simLater(){if(!SIM.later.length)return;var due=[],keep=[];SIM.later.for
 var KORD={tk:0,rj:1,fx:2,call:3,aud:4};
 function buildTl(st,wk){
   var tl=[],au=[];
-  (st.tickets||[]).forEach(function(t){if(t.wk!==wk)return;var at=(t.at||t.ts)+DEL;
+  (st.tickets||[]).forEach(function(t){if(t.wk!==wk&&!t.rj)return;var at=(t.at||t.ts)+DEL;
     tl.push({t:at,k:"tk",id:t.id});
     if(t.rj)tl.push({t:Math.max(t.rj,t.at||t.ts)+DEL,k:"rj",id:t.id});
     if(t.fixed)tl.push({t:t.fixed+DEL,k:"fx",id:t.id})});
@@ -1239,7 +1240,7 @@ function recount(){
     if(!(last[x.u]>=x.at))last[x.u]=x.at}
   USERS.forEach(function(u){var h=heroOfUser(u);if(!h)return;
     h.week=cnt[u.u]||0;h.today=cd[u.u]||0;h.times=(tms[u.u]||[]).sort(function(a,b){return a-b});h.reached=last[u.u]!=null?last[u.u]:-u.desk*1000})}
-function userRej(login){for(var id in SIM.tk){var x=SIM.tk[id];if(x.u===login&&x.ap&&x.rj&&!x.fx&&x.wk===SIM.wk)return true}return false}
+function userRej(login){for(var id in SIM.tk){var x=SIM.tk[id];if(x.u===login&&x.ap&&x.rj&&!x.fx)return true}return false}
 function syncFire(){USERS.forEach(function(u){var h=heroOfUser(u);if(h)h.fire=userRej(u.u)?1:0})}
 function applyGroup(g,silent){
   var k=g[0].k;
@@ -1821,7 +1822,7 @@ function removeTicket(id,done){
     logIt("Chamado <b>"+esc(t.num)+"</b> de <b>"+esc(t.name)+"</b> foi excluído por "+esc(cur?cur.name:"admin")+".");if(done)done()})}
 function ticketsModal(){
   function fmt(t){var d=spDate(t.ts);return ("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
-  var L=S.tickets.slice().sort(function(a,b){return b.ts-a.ts}).map(function(t){
+  var L=S.tickets.filter(function(t){return t.wk===S.wk||t.wk===weekKey()}).slice().sort(function(a,b){return b.ts-a.ts}).map(function(t){
     var rj=t.rj&&!t.fixed,mine=cur&&cur.u===t.u,btn="";
     if((mine||isAdmin())&&!rj)btn+='<button class="btn s g" data-a="rj">Rejeitar</button>';
     if(rj&&(mine||isAdmin()))btn+='<button class="btn s" data-a="fx">Concluir novamente</button>';
@@ -1859,10 +1860,15 @@ function histModal(){
     ALL.forEach(function(t){var f=fmt(t),hay=nrm(t.name+" "+t.num+" "+f+" "+(t.rj&&!t.fixed?"rejeitado":t.rj?"refeito":""));
       if(q&&hay.indexOf(q)<0&&nnum(t.num).indexOf(qn)<0)return;n++;if(out.length>=150)return;
       var rj=t.rj&&!t.fixed,tag=rj?' <span class="tg red">🔥 rejeitado</span>':t.rj&&t.fixed?' <span class="tg ok">✔ refeito</span>':"",cur2=t.wk===wkNow?' <span class="tg ok">esta semana</span>':"";
-      out.push('<div class="trow"><span class="tn">#'+esc(t.num)+'</span><span class="tw">'+esc(t.name)+tag+cur2+' <small style="color:#9fb0d6">'+f+'</small></span></div>')});
+      var bt="",mine=cur&&cur.u===t.u;
+      if(mine||isAdmin())bt=rj?'<button class="btn s" data-a="fx">Concluir novamente</button>':'<button class="btn s g" data-a="rj">Rejeitar</button>';
+      out.push('<div class="trow" data-id="'+esc(t.id)+'"><span class="tn">#'+esc(t.num)+'</span><span class="tw">'+esc(t.name)+tag+cur2+' <small style="color:#9fb0d6">'+f+'</small></span>'+bt+'</div>')});
     $("hres").innerHTML=out.join("")||'<p class="h" style="margin-top:14px">Nenhum chamado encontrado.</p>';
     msg(n+" chamado"+(n===1?"":"s")+(n>out.length?" (mostrando os "+out.length+" mais recentes: refine a busca)":"")+" de "+ALL.length+" registrados.",true)}
   $("hq").oninput=draw;
+  function reload(){return fetch("/api/andar?hist=1",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){ALL=j.tickets||[];draw()})}
+  $("hres").onclick=function(e){var a=e.target.getAttribute&&e.target.getAttribute("data-a");if(!a)return;var id=e.target.parentNode.getAttribute("data-id");
+    call({a:a==="rj"?"rejeitar":"concluir",id:id},function(st,j){if(st!==200){msg(j.error||"Não foi possível concluir a ação.");return}reload().catch(function(){})})};
   fetch("/api/andar?hist=1",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){ALL=j.tickets||[];draw()}).catch(function(){msg("Não foi possível carregar o histórico agora.")})}
 
 /* ---- Relatório do sistema de chamados ---- */
@@ -1911,14 +1917,18 @@ function reportModal(){
     var data=raw;if(!data){var t=$("rtx").value;data=parseTable(t)||parseLoose(t)}
     if(!data||!data.length)return msg("Não encontrei chamados. Use a planilha com as colunas Código, Status e Atendente.");
     msg("Conferindo com o histórico…",true);
-    fetch("/api/andar?hist=1",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){var o={};(j.tickets||[]).forEach(function(t){if(t.wk!==weekKey())o[nnum(t.num)]=1});return o}).catch(function(){return {}}).then(function(oldN){raw=null;$("rfile").value="";$("rtx").value="";analyse(data,oldN)})};
+    fetch("/api/andar?hist=1",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){var o={};(j.tickets||[]).forEach(function(t){if(t.wk!==weekKey())o[nnum(t.num)]=t});return o}).catch(function(){return {}}).then(function(oldN){raw=null;$("rfile").value="";$("rtx").value="";analyse(data,oldN)})};
   function analyse(data,oldN){msg("");
     var wk=weekKey(),rows=readRows(data),seenN={},list=[];
     rows.forEach(function(r){if(seenN[nnum(r.num)])return;seenN[nnum(r.num)]=1;list.push(r)});
     var byNum={};S.tickets.forEach(function(t){byNum[nnum(t.num)]=t});
     var addOk=[],addRj=[],fixL=[],rejL=[],noUser={},old=0,prev=0,pend=0,keep={};
     list.forEach(function(r){
-      if(oldN[nnum(r.num)]){prev++;return}
+      var og=oldN[nnum(r.num)];
+      if(og){/* já registrado em outra semana: não entra de novo, mas pode ser rejeitado/refeito */
+        var ogr=og.rj&&!og.fixed;
+        if(r.st==="rj"&&!ogr)rejL.push({r:r,t:og});else if(r.st==="ok"&&ogr)fixL.push({r:r,t:og});else prev++;
+        return}
       if(r.ts&&weekOfTs(r.ts)!==wk){old++;return}
       if(r.st==="other"){pend++;return}
       if(!r.u){noUser[r.att||"(sem atendente)"]=(noUser[r.att||"(sem atendente)"]||0)+1;return}
@@ -1929,7 +1939,7 @@ function reportModal(){
     var nu=Object.keys(noUser).map(function(k){return k+" ("+noUser[k]+")"}).join(", ");
     function ck(cls,i,txt){return '<label class="ck"><input type="checkbox" class="'+cls+'" data-i="'+i+'" checked> '+txt+'</label>'}
     function sec(t,n,body,hint){return '<h2 style="font-size:16px;margin-top:12px">'+t+' ('+n+')</h2>'+(n?(hint?'<p class="h">'+hint+'</p>':'')+body:'<p class="h">Nada aqui.</p>')}
-    var h='<h2 style="font-size:17px;margin-top:12px">Relatório: '+list.length+' chamados</h2><p class="h">'+(pend?pend+' em andamento (ainda não contam) · ':'')+(old?old+' de outras semanas (ignorados) · ':'')+(prev?prev+' já registrados em semanas anteriores (ignorados, sem data nova) · ':'')+(nu?'sem colaborador no jogo: '+esc(nu)+' · ':'')+'já conferem com o jogo: '+(list.length-addOk.length-addRj.length-fixL.length-rejL.length-pend-old-prev-Object.keys(noUser).reduce(function(a,k){return a+noUser[k]},0))+'</p>';
+    var h='<h2 style="font-size:17px;margin-top:12px">Relatório: '+list.length+' chamados</h2><p class="h">'+(pend?pend+' em andamento (ainda não contam) · ':'')+(old?old+' de outras semanas (ignorados) · ':'')+(prev?prev+' já registrados em semanas anteriores (não entram de novo; só rejeição/refeito é aplicado) · ':'')+(nu?'sem colaborador no jogo: '+esc(nu)+' · ':'')+'já conferem com o jogo: '+(list.length-addOk.length-addRj.length-fixL.length-rejL.length-pend-old-prev-Object.keys(noUser).reduce(function(a,k){return a+noUser[k]},0))+'</p>';
     h+=sec("Adicionar como feitos",addOk.length,addOk.map(function(r,i){return ck("cadd",i,"#"+esc(r.num)+" · "+esc(r.name))}).join(""));
     h+=sec("Adicionar como rejeitados",addRj.length,addRj.map(function(r,i){return ck("crj",i,"#"+esc(r.num)+" · "+esc(r.name)+" 🔥")}).join(""),"O computador da pessoa pega fogo até ela concluir de novo.");
     h+=sec("Rejeitados no sistema",rejL.length,rejL.map(function(x,i){return ck("crej",i,"#"+esc(x.t.num)+" · "+esc(x.t.name))}).join(""),"Estão como feitos no jogo, mas o relatório mostra rejeitado.");

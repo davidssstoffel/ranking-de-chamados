@@ -80,8 +80,8 @@ function verify(doc: Doc, token: string | null): User | null {
 }
 
 /* Datas no fuso do Brasil, no mesmo formato do navegador (ano-mês-dia, sem zero à esquerda). */
-function brNow(): Date {
-  const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(new Date());
+function brNow(at?: number): Date {
+  const p = new Intl.DateTimeFormat("en-US", { timeZone: "America/Sao_Paulo", year: "numeric", month: "numeric", day: "numeric" }).formatToParts(at ? new Date(at) : new Date());
   const g = (t: string) => Number(p.find((x) => x.type === t)!.value);
   return new Date(g("year"), g("month") - 1, g("day"));
 }
@@ -89,8 +89,8 @@ function dayKey(): string {
   const d = brNow();
   return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
 }
-function weekKey(): string {
-  const d = brNow();
+function weekKey(at?: number): string {
+  const d = brNow(at);
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
   return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
 }
@@ -104,7 +104,8 @@ function json(status: number, body: unknown): Response {
 function publicState(doc: Doc) {
   return {
     users: doc.users.map((x) => ({ u: x.u, name: x.name, role: x.role, desk: x.desk, medals: x.medals || 0 })),
-    tickets: doc.tickets.filter((t) => t.wk === weekKey()),
+    // Semana atual + chamados de semanas anteriores rejeitados/refeitos nesta semana (para a animação do incêndio).
+    tickets: doc.tickets.filter((t) => t.wk === weekKey() || (!!t.rj && weekKey(Math.max(t.rj, t.fixed || 0)) === weekKey())),
     rev: doc.rev || 0,
     events: (doc.events || []).filter((e) => e.ts > Date.now() - EV_KEEP),
     wk: weekKey(),
