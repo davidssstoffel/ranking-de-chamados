@@ -104,7 +104,7 @@ function json(status: number, body: unknown): Response {
 function publicState(doc: Doc) {
   return {
     users: doc.users.map((x) => ({ u: x.u, name: x.name, role: x.role, desk: x.desk, medals: x.medals || 0 })),
-    tickets: doc.tickets,
+    tickets: doc.tickets.filter((t) => t.wk === weekKey()),
     rev: doc.rev || 0,
     events: (doc.events || []).filter((e) => e.ts > Date.now() - EV_KEEP),
     wk: weekKey(),
@@ -152,8 +152,8 @@ async function mutate<T>(fn: (doc: Doc) => T): Promise<{ doc: Doc; out: T }> {
     rollWeek(doc);
     const out = fn(doc);
     doc.rev = (doc.rev || 0) + 1;
-    // Mantém só 60 dias de histórico.
-    const cut = Date.now() - 60 * 86400000;
+    // Histórico de chamados: guarda cerca de 5 anos (a tela principal só recebe a semana atual).
+    const cut = Date.now() - 1830 * 86400000;
     doc.tickets = doc.tickets.filter((t) => t.ts > cut);
     try {
       await writeDoc(doc, etag);
@@ -179,8 +179,13 @@ const NUM_RE = /^[A-Za-z0-9#._/-]{1,20}$/;
 /* Limite simples de tentativas de senha por login (na memória da instância). */
 const fails = new Map<string, { n: number; until: number }>();
 
-export async function GET(): Promise<Response> {
+export async function GET(req?: Request): Promise<Response> {
   try {
+    if (req && new URL(req.url).searchParams.get("hist")) {
+      const { doc: hd } = await readDoc(false);
+      const all = hd.tickets.slice().sort((a, b) => b.ts - a.ts);
+      return json(200, { tickets: all, total: all.length, now: Date.now() });
+    }
     const { doc, etag } = await readDoc(false);
     if (etag === null) {
       // Primeiro acesso: grava os usuários iniciais.
@@ -249,7 +254,7 @@ export async function POST(req: Request): Promise<Response> {
         const owner = doc.users.find((x) => x.u === forLogin);
         if (!owner) throw new Fail(400, "Usuário não encontrado.");
         const wk = weekKey();
-        const dup = doc.tickets.find((t) => t.wk === wk && t.num.toLowerCase() === num.toLowerCase());
+        const dup = doc.tickets.find((t) => t.num.toLowerCase() === num.toLowerCase());
         if (dup) throw new Fail(409, "O chamado " + num + " já foi registrado por " + dup.name + ".");
         const t: Ticket = { id: "t" + randomBytes(5).toString("hex"), num, u: owner.u, name: owner.name, by: self.u, ts: Date.now(), at: Date.now(), dk: dayKey(), wk };
         doc.tickets.push(t);
@@ -355,7 +360,8 @@ export async function POST(req: Request): Promise<Response> {
           const num = String(it.num ?? "").trim().slice(0, 20), login = String(it.u ?? "");
           const owner = doc.users.find((x) => x.u === login);
           if (!owner || !NUM_RE.test(num)) continue;
-          if (doc.tickets.some((t) => t.wk === wk && t.num.toLowerCase() === num.toLowerCase())) continue;
+          /* número já registrado em qualquer semana (mesmo rejeitado e refeito): não entra de novo com data nova */
+          if (doc.tickets.some((t) => t.num.toLowerCase() === num.toLowerCase())) continue;
           /* usa a data de fechamento do relatório (se vier e for desta semana), para o "hoje" ficar certo */
           let ts = now, dk = dayKey();
           const given = Number(it.ts);

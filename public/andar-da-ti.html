@@ -46,7 +46,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .tg{font-size:11px;font-weight:800;padding:1px 6px;border-radius:8px;margin-left:4px}.tg.red{background:#5a1a22;color:#ff9aa6}.tg.ok{background:#17402f;color:#8bf0c4}
 .ck{display:block;margin:5px 0;font-size:14px;color:#dfe8ff}.ck input{width:auto;margin-right:6px}
 #mbox textarea{width:100%;box-sizing:border-box;background:#0d1530;color:#e8eeff;border:1px solid #2c3b70;border-radius:8px;padding:8px;font:13px "Trebuchet MS",sans-serif;resize:vertical}
-.medal{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 5px;margin-left:4px;border-radius:10px;background:radial-gradient(circle at 30% 30%,#fff3b0,#ffd24a 60%,#d9a21b);border:2px solid #b8860b;color:#5a3b00;font:900 12px/1 "Trebuchet MS",sans-serif;font-style:normal;vertical-align:1px}
+.nm b{display:flex;align-items:center;min-width:0}.nmt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.medal{flex:none;display:inline-flex;align-items:center;gap:3px;margin-left:5px;gap:2px;font-style:normal}.medal svg{display:block;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))}.medal b{font:900 12px/1 "Trebuchet MS",sans-serif;color:#ffd24a;text-shadow:0 1px 0 #0a0f20}
 /* ----- lateral: ranking ----- */
 #side{position:absolute;left:968px;top:70px;width:296px;height:700px;padding:12px;display:flex;flex-direction:column}
 #side h2{font-size:20px;font-weight:900;color:var(--sun2);text-shadow:0 2px 0 #000;margin-bottom:8px}
@@ -57,7 +57,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
 .rk:first-child .pos{color:var(--sun)}
 .rk .av{flex:none;width:38px;height:38px;border-radius:8px;border:3px solid var(--edge);display:flex;align-items:center;justify-content:center;font-size:22px;background:var(--c,#888)}
 .rk .nm{flex:1;min-width:0}
-.rk .nm b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk .nm b{display:flex;align-items:center;font-size:16px;white-space:nowrap}
 .rk .nm small{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rk .ct{text-align:right}
 .rk .ct b{display:block;font-size:24px;line-height:1}
@@ -168,7 +168,7 @@ body.mob #umenu{position:fixed;left:8px;right:8px;top:48px;min-width:0;max-heigh
     <span id="wk"></span>
     <span class="sp"></span>
     <span id="clock" class="tab"></span>
-    <button class="chip" id="bTix" title="Ver os chamados da semana">🧾 Chamados</button>
+    <button class="chip" id="bTix" title="Todos os chamados já registrados, com busca">🔎 Chamados</button>
     <div id="acct"></div>
     <button class="chip" id="bSnd" title="Som do aviso da coroação (liga/desliga)">🔊</button>
     <button class="chip" id="bFull" title="Tela cheia (tecla F)">⛶</button>
@@ -376,6 +376,13 @@ function modeOf(h){var n=h.week;return n>=12?"super":n>=10?"gold":n>=8?"coffee":
 function isAway(m){return m==="roam"||m==="help"||m==="coffee"||m==="gold"||m==="super"}
 function speedOf(h){var m=modeOf(h);return m==="roam"?1.9:m==="help"?3.0:m==="coffee"?(h.coffeed?4.2:3.0):m==="gold"?4.4:m==="super"?5.4:1.9}
 var crownId=null;function isRoyal(h){return crownId===h.id}
+function medalSvg(n){
+  var star="M12 8.2l1.6 3.3 3.6.5-2.6 2.5.6 3.6L12 16.4l-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z";
+  return "<i class='medal' title='"+n+(n>1?" medalhas":" medalha")+" de campeão da semana'><svg width='18' height='22' viewBox='0 0 24 30' aria-hidden='true'>"+
+   "<path d='M5 0h6l3 9-5 2z' fill='#d6334a'/><path d='M19 0h-6l-3 9 5 2z' fill='#2f6fe0'/><path d='M8 0h3l2.2 6.5-2.6 1z' fill='#ff6b81' opacity='.7'/>"+
+   "<circle cx='12' cy='18' r='10.5' fill='#8a5a00'/><circle cx='12' cy='18' r='9.3' fill='#ffd24a'/><circle cx='12' cy='18' r='9.3' fill='none' stroke='#fff3b0' stroke-width='1.2' stroke-dasharray='1.6 1.6' opacity='.9'/>"+
+   "<circle cx='12' cy='18' r='6.6' fill='#f0b429' stroke='#b8860b' stroke-width='1'/><path transform='translate(0 6)' d='"+star+"' fill='#fff7cf' stroke='#b8860b' stroke-width='.7' stroke-linejoin='round'/>"+
+   "<path d='M6.3 14.2a7 7 0 0 1 5-3.3' stroke='#fff' stroke-width='1.3' fill='none' stroke-linecap='round' opacity='.7'/></svg>"+(n>1?"<b>×"+n+"</b>":"")+"</i>"}
 function badges(h){
   var n=h.today,o=[],t=(h.times||[]).slice().sort(function(a,b){return a-b});
   if(h.fire===1)o.push(["🔥","PC pegando fogo"]);
@@ -1578,10 +1585,6 @@ function overlay(h){
   var lx=Math.round(x0-w/2),ly=Math.round(y0-22-(isRoyal(h)?16:0));
   c.fillStyle="rgba(10,14,32,.88)";rr(lx,ly,w,22,11);c.fill();c.strokeStyle=SHIRTS[h.desk%8];c.lineWidth=2;c.stroke();
   c.textAlign="left";c.fillStyle="#fff";c.fillText(st.ic,lx+6,ly+16);c.fillText(txt,lx+26,ly+16);
-  if(h.medals>0){var mx=lx+w+10,my=ly+11;c.fillStyle="#c0392b";c.fillRect(mx-6,my+7,5,8);c.fillRect(mx+1,my+7,5,8);
-    c.fillStyle="#ffd24a";c.beginPath();c.arc(mx,my,10.5,0,6.28);c.fill();c.strokeStyle="#b8860b";c.lineWidth=2;c.stroke();
-    c.fillStyle="#fff3b0";c.beginPath();c.arc(mx-3,my-3,3,0,6.28);c.fill();
-    c.font="900 12px Trebuchet MS,sans-serif";c.textAlign="center";c.fillStyle="#5a3b00";c.fillText(String(h.medals),mx,my+4.3);c.textAlign="left"}
   // Zzz
   if(h.loc==="seat"&&h.mode==="sleep"){
     c.fillStyle="#bcd0ff";c.strokeStyle="#0a0f20";c.lineWidth=3;c.textAlign="center";
@@ -1641,7 +1644,7 @@ function refresh(){
     if(bs.length>3)bh+="<span class='bd more' title='"+esc(bs.slice(3).map(function(x){return x[1]}).join(", "))+"'>+"+(bs.length-3)+"</span>";
     var crown=fri&&i===0&&h.week>0?"👑 ":"";
     b.innerHTML="<span class='pos'>"+(i+1)+"</span><span class='av' style='--c:"+SHIRTS[h.desk%8]+"'>"+(h.photo?"<img alt='' src='"+h.photo+"'>":lab.ic)+"</span>"+
-      "<span class='nm'><b>"+crown+esc(h.name)+(h.medals>0?" <i class='medal' title='"+h.medals+(h.medals>1?" medalhas":" medalha")+"'>"+h.medals+"</i>":"")+"</b><small class='s'>"+lab.ic+" "+lab.nm+"</small></span>"+
+      "<span class='nm'><b><span class='nmt'>"+crown+esc(h.name)+"</span>"+(h.medals>0?medalSvg(h.medals):"")+"</b><small class='s'>"+lab.ic+" "+lab.nm+"</small></span>"+
       "<span class='ct'><b class='tab'>"+h.week+"</b><small>+"+h.today+" hoje</small></span><span class='bds'>"+bh+"</span>";
     b.onclick=function(){ui.sel=ui.sel===h.id?null:h.id;refresh()};
     box.appendChild(b);
@@ -1747,7 +1750,7 @@ function pull(){if(document.hidden)return;var t0=Date.now();http("GET",null,func
     if(j&&j.now){var rtt=t1-t0;if(rtt<CLK.rtt||t1-CLK.at>300000){CLK.off=j.now-(t0+t1)/2;CLK.rtt=rtt;CLK.at=t1}}
     applyState(j)}
   else if(!netBad){netBad=true;logIt("Sem conexão com o servidor: mostrando os últimos dados.")}})}
-$("bTix").onclick=function(){ticketsModal()};
+$("bTix").onclick=function(){histModal()};
 function togglePanelOff(){$("panel").classList.remove("on")}
 function logout(){forceOut();closeModal()}
 function renderAcct(){
@@ -1843,6 +1846,25 @@ function callThiagoScene(h){
   h.react={type:"ring",t:2.2};
   say(h,"Alô, Thiago? Podemos conversar?",4.6,true);
   var hid=h.id,hn=h.name;later(5,function(){TH.q.push({type:"meet",id:hid});logIt("<b>Thiago Morais</b> atendeu a ligação de <b>"+esc(hn)+"</b> e já está a caminho.")})}
+/* ---- Todos os chamados já registrados (com busca) ---- */
+function histModal(){
+  openModal('<h2>Todos os chamados</h2><p class="h">Tudo o que já foi registrado, de todas as semanas. Pesquise pelo número, pelo nome ou pela data (ex.: 342866, Samuel, 18/11).</p>'+
+   '<label>Buscar<input id="hq" type="search" placeholder="número, nome ou data" autocomplete="off"></label><div class="mmsg" id="mmsg">Carregando…</div><div id="hres"></div>'+
+   '<div class="fl"><button class="btn g" id="xcl">Fechar</button></div>',true);
+  $("xcl").onclick=closeModal;
+  var ALL=null,wkNow=weekKey();
+  function fmt(t){var d=spDate(t.ts);return ("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+"/"+d.getFullYear()+" "+("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2)}
+  function draw(){
+    if(!ALL)return;var q=nrm($("hq").value).trim(),qn=nnum(q),out=[],n=0;
+    ALL.forEach(function(t){var f=fmt(t),hay=nrm(t.name+" "+t.num+" "+f+" "+(t.rj&&!t.fixed?"rejeitado":t.rj?"refeito":""));
+      if(q&&hay.indexOf(q)<0&&nnum(t.num).indexOf(qn)<0)return;n++;if(out.length>=150)return;
+      var rj=t.rj&&!t.fixed,tag=rj?' <span class="tg red">🔥 rejeitado</span>':t.rj&&t.fixed?' <span class="tg ok">✔ refeito</span>':"",cur2=t.wk===wkNow?' <span class="tg ok">esta semana</span>':"";
+      out.push('<div class="trow"><span class="tn">#'+esc(t.num)+'</span><span class="tw">'+esc(t.name)+tag+cur2+' <small style="color:#9fb0d6">'+f+'</small></span></div>')});
+    $("hres").innerHTML=out.join("")||'<p class="h" style="margin-top:14px">Nenhum chamado encontrado.</p>';
+    msg(n+" chamado"+(n===1?"":"s")+(n>out.length?" (mostrando os "+out.length+" mais recentes: refine a busca)":"")+" de "+ALL.length+" registrados.",true)}
+  $("hq").oninput=draw;
+  fetch("/api/andar?hist=1",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){ALL=j.tickets||[];draw()}).catch(function(){msg("Não foi possível carregar o histórico agora.")})}
+
 /* ---- Relatório do sistema de chamados ---- */
 function nrm(t){t=String(t||"");try{t=t.normalize("NFD").replace(/[̀-ͯ]/g,"")}catch(e){}return t.toLowerCase()}
 function nnum(n){return String(n||"").replace(/^#/,"").toLowerCase()}
@@ -1888,11 +1910,15 @@ function reportModal(){
   $("rgo").onclick=function(){
     var data=raw;if(!data){var t=$("rtx").value;data=parseTable(t)||parseLoose(t)}
     if(!data||!data.length)return msg("Não encontrei chamados. Use a planilha com as colunas Código, Status e Atendente.");
+    msg("Conferindo com o histórico…",true);
+    fetch("/api/andar?hist=1",{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){var o={};(j.tickets||[]).forEach(function(t){if(t.wk!==weekKey())o[nnum(t.num)]=1});return o}).catch(function(){return {}}).then(function(oldN){raw=null;$("rfile").value="";$("rtx").value="";analyse(data,oldN)})};
+  function analyse(data,oldN){msg("");
     var wk=weekKey(),rows=readRows(data),seenN={},list=[];
     rows.forEach(function(r){if(seenN[nnum(r.num)])return;seenN[nnum(r.num)]=1;list.push(r)});
     var byNum={};S.tickets.forEach(function(t){byNum[nnum(t.num)]=t});
-    var addOk=[],addRj=[],fixL=[],rejL=[],noUser={},old=0,pend=0,keep={};
+    var addOk=[],addRj=[],fixL=[],rejL=[],noUser={},old=0,prev=0,pend=0,keep={};
     list.forEach(function(r){
+      if(oldN[nnum(r.num)]){prev++;return}
       if(r.ts&&weekOfTs(r.ts)!==wk){old++;return}
       if(r.st==="other"){pend++;return}
       if(!r.u){noUser[r.att||"(sem atendente)"]=(noUser[r.att||"(sem atendente)"]||0)+1;return}
@@ -1903,7 +1929,7 @@ function reportModal(){
     var nu=Object.keys(noUser).map(function(k){return k+" ("+noUser[k]+")"}).join(", ");
     function ck(cls,i,txt){return '<label class="ck"><input type="checkbox" class="'+cls+'" data-i="'+i+'" checked> '+txt+'</label>'}
     function sec(t,n,body,hint){return '<h2 style="font-size:16px;margin-top:12px">'+t+' ('+n+')</h2>'+(n?(hint?'<p class="h">'+hint+'</p>':'')+body:'<p class="h">Nada aqui.</p>')}
-    var h='<h2 style="font-size:17px;margin-top:12px">Relatório: '+list.length+' chamados</h2><p class="h">'+(pend?pend+' em andamento (ainda não contam) · ':'')+(old?old+' de outras semanas (ignorados) · ':'')+(nu?'sem colaborador no jogo: '+esc(nu)+' · ':'')+'já conferem com o jogo: '+(list.length-addOk.length-addRj.length-fixL.length-rejL.length-pend-old-Object.keys(noUser).reduce(function(a,k){return a+noUser[k]},0))+'</p>';
+    var h='<h2 style="font-size:17px;margin-top:12px">Relatório: '+list.length+' chamados</h2><p class="h">'+(pend?pend+' em andamento (ainda não contam) · ':'')+(old?old+' de outras semanas (ignorados) · ':'')+(prev?prev+' já registrados em semanas anteriores (ignorados, sem data nova) · ':'')+(nu?'sem colaborador no jogo: '+esc(nu)+' · ':'')+'já conferem com o jogo: '+(list.length-addOk.length-addRj.length-fixL.length-rejL.length-pend-old-prev-Object.keys(noUser).reduce(function(a,k){return a+noUser[k]},0))+'</p>';
     h+=sec("Adicionar como feitos",addOk.length,addOk.map(function(r,i){return ck("cadd",i,"#"+esc(r.num)+" · "+esc(r.name))}).join(""));
     h+=sec("Adicionar como rejeitados",addRj.length,addRj.map(function(r,i){return ck("crj",i,"#"+esc(r.num)+" · "+esc(r.name)+" 🔥")}).join(""),"O computador da pessoa pega fogo até ela concluir de novo.");
     h+=sec("Rejeitados no sistema",rejL.length,rejL.map(function(x,i){return ck("crej",i,"#"+esc(x.t.num)+" · "+esc(x.t.name))}).join(""),"Estão como feitos no jogo, mas o relatório mostra rejeitado.");
