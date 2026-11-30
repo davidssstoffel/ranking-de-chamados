@@ -179,9 +179,9 @@ const NUM_RE = /^[A-Za-z0-9#._/-]{1,20}$/;
 /* Limite simples de tentativas de senha por login (na memória da instância). */
 const fails = new Map<string, { n: number; until: number }>();
 
-export async function GET(req?: Request): Promise<Response> {
+export async function GET(req: Request): Promise<Response> {
   try {
-    if (req && new URL(req.url).searchParams.get("hist")) {
+    if (new URL(req.url).searchParams.get("hist")) {
       const { doc: hd } = await readDoc(false);
       const all = hd.tickets.slice().sort((a, b) => b.ts - a.ts);
       return json(200, { tickets: all, total: all.length, now: Date.now() });
