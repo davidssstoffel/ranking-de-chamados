@@ -155,6 +155,13 @@ async function mutate<T>(fn: (doc: Doc) => T): Promise<{ doc: Doc; out: T }> {
     // Histórico de chamados: guarda cerca de 5 anos (a tela principal só recebe a semana atual).
     const cut = Date.now() - 1830 * 86400000;
     doc.tickets = doc.tickets.filter((t) => t.ts > cut);
+    // Nunca há chamado duplicado: de cada número fica só o primeiro registrado.
+    const first: Record<string, Ticket> = {};
+    for (const t of doc.tickets) {
+      const k = nk(t.num), f = first[k];
+      if (!f || (t.at ?? t.ts) < (f.at ?? f.ts)) first[k] = t;
+    }
+    doc.tickets = doc.tickets.filter((t) => first[nk(t.num)] === t);
     try {
       await writeDoc(doc, etag);
       return { doc, out };
@@ -174,6 +181,7 @@ class Fail extends Error {
   }
 }
 const LOGIN_RE = /^[a-z0-9._-]{3,20}$/;
+const nk = (n: string) => String(n || "").replace(/^#/, "").toLowerCase();
 const NUM_RE = /^[A-Za-z0-9#._/-]{1,20}$/;
 
 /* Limite simples de tentativas de senha por login (na memória da instância). */
@@ -254,7 +262,7 @@ export async function POST(req: Request): Promise<Response> {
         const owner = doc.users.find((x) => x.u === forLogin);
         if (!owner) throw new Fail(400, "Usuário não encontrado.");
         const wk = weekKey();
-        const dup = doc.tickets.find((t) => t.num.toLowerCase() === num.toLowerCase());
+        const dup = doc.tickets.find((t) => nk(t.num) === nk(num));
         if (dup) throw new Fail(409, "O chamado " + num + " já foi registrado por " + dup.name + ".");
         const t: Ticket = { id: "t" + randomBytes(5).toString("hex"), num, u: owner.u, name: owner.name, by: self.u, ts: Date.now(), at: Date.now(), dk: dayKey(), wk };
         doc.tickets.push(t);
@@ -361,7 +369,7 @@ export async function POST(req: Request): Promise<Response> {
           const owner = doc.users.find((x) => x.u === login);
           if (!owner || !NUM_RE.test(num)) continue;
           /* número já registrado em qualquer semana (mesmo rejeitado e refeito): não entra de novo com data nova */
-          if (doc.tickets.some((t) => t.num.toLowerCase() === num.toLowerCase())) continue;
+          if (doc.tickets.some((t) => nk(t.num) === nk(num))) continue;
           /* usa a data de fechamento do relatório (se vier e for desta semana), para o "hoje" ficar certo */
           let ts = now, dk = dayKey();
           const given = Number(it.ts);
