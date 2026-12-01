@@ -1495,23 +1495,32 @@ function frame(){
 var BUBQ=[];
 /* Balões: cada um entra na fila com a posição de quem fala; ao desenhar, os que se sobrepõem sobem em degraus
    (com o rabinho esticado até quem fala), para que dê para ler todos. */
+/* quebra o texto do balão em linhas equilibradas (nenhuma linha muito maior que a outra) */
+function bubLines(c,text,maxW){
+  var words=String(text).split(/\s+/),tot=c.measureText(words.join(" ")).width;
+  if(tot<=maxW)return [words.join(" ")];
+  var n=Math.ceil(tot/maxW);
+  for(var w=tot/n;w<=maxW+40;w+=4){var out=[],cur="";
+    words.forEach(function(x){var t=cur?cur+" "+x:x;if(cur&&c.measureText(t).width>w){out.push(cur);cur=x}else cur=t});
+    out.push(cur);if(out.length<=n)return out}
+  var o2=[],cu="";words.forEach(function(x){var t=cu?cu+" "+x:x;if(cu&&c.measureText(t).width>maxW){o2.push(cu);cu=x}else cu=t});o2.push(cu);return o2}
 function flushBub(){
   var L=BUBQ.slice(),c=cx2,placed=[];BUBQ.length=0;if(!L.length)return;
-  c.save();c.font="800 13px Trebuchet MS,sans-serif";L.forEach(function(e){e.bw=Math.max(34,c.measureText(e.text).width+20);e.off=0});c.restore();
+  c.save();c.font="800 13px Trebuchet MS,sans-serif";L.forEach(function(e){e.lines=bubLines(c,e.text,175);e.bw=Math.max(34,Math.max.apply(null,e.lines.map(function(t){return c.measureText(t).width}))+20);e.bh=10+16*e.lines.length;e.off=0});c.restore();
   L.sort(function(a,b){return b.y0-a.y0});
   L.forEach(function(e){
-    function rect(){var bx=e.x0-e.bw/2,by=e.ly-34-e.off;return {x:e.x0+(bx-e.x0)*LS,y:e.y0+(by-e.y0)*LS,w:e.bw*LS,h:26*LS}}
+    function rect(){var bx=e.x0-e.bw/2,by=e.ly-8-e.bh-e.off;return {x:e.x0+(bx-e.x0)*LS,y:e.y0+(by-e.y0)*LS,w:e.bw*LS,h:e.bh*LS}}
     for(var g=0;g<14;g++){var r=rect(),hit=false;
       for(var i=0;i<placed.length;i++){var q=placed[i];if(r.x<q.x+q.w+4&&r.x+r.w+4>q.x&&r.y<q.y+q.h+4&&r.y+r.h+4>q.y){hit=true;break}}
-      if(!hit)break;e.off+=30}
+      if(!hit)break;e.off+=e.bh+4}
     placed.push(rect())});
   L.forEach(function(e){
     c.save();c.translate(e.x0,e.y0);c.scale(LS,LS);c.translate(-e.x0,-e.y0);
     c.font="800 13px Trebuchet MS,sans-serif";
-    var bx=Math.max(6,Math.min(CW-6-e.bw,Math.round(e.x0-e.bw/2))),by=e.ly-34-e.off;
-    c.fillStyle="#fff";rr(bx,by,e.bw,26,9);c.fill();c.strokeStyle="#0a0f20";c.lineWidth=2;c.stroke();
-    c.beginPath();c.moveTo(e.x0-5,by+26);c.lineTo(e.x0,e.ly-1);c.lineTo(e.x0+5,by+26);c.closePath();c.fillStyle="#fff";c.fill();c.stroke();
-    c.fillStyle="#17203a";c.textAlign="center";c.fillText(e.text,bx+e.bw/2,by+18);c.restore()})
+    var bx=Math.max(6,Math.min(CW-6-e.bw,Math.round(e.x0-e.bw/2))),by=e.ly-8-e.bh-e.off;
+    c.fillStyle="#fff";rr(bx,by,e.bw,e.bh,9);c.fill();c.strokeStyle="#0a0f20";c.lineWidth=2;c.stroke();
+    c.beginPath();c.moveTo(e.x0-5,by+e.bh);c.lineTo(e.x0,e.ly-1);c.lineTo(e.x0+5,by+e.bh);c.closePath();c.fillStyle="#fff";c.fill();c.stroke();
+    c.fillStyle="#17203a";c.textAlign="center";e.lines.forEach(function(t,i){c.fillText(t,bx+e.bw/2,by+18+i*16)});c.restore()})
 }
 function scene(){scene1();themeTint();flushBub()}
 function scene1(){
@@ -1913,11 +1922,18 @@ function chamarThiago(){
   call({a:"chamar"},function(st,j){
     if(st===200){closeModal();logIt("<b>"+esc(cur.name)+"</b> ligou para o Thiago.")}
     else alert(j.error||"Não foi possível ligar para o Thiago.")})}
-function callThiagoScene(h){
+function callThiagoScene(h,tries){
   if(!h||h.hold||TH.q.some(function(q){return q.id===h.id}))return;
-  h.react={type:"ring",t:2.2};
+  var hid=h.id,hn=h.name;tries=tries||0;
+  /* só liga quem está sentado na própria mesa, acordado e sem outra ligação; os outros esperam voltar para a mesa */
+  var ok=h.loc==="seat"&&h.mode&&h.mode!=="sleep"&&!h.coffeeStage;
+  if(!ok){
+    if(tries<24){later(2.5,function(){var x=find(hid);if(x)callThiagoScene(x,tries+1)});return}
+    TH.q.push({type:"meet",id:hid});logIt("<b>Thiago Morais</b> foi chamar <b>"+esc(hn)+"</b> para conversar na sala.");return}
+  h.react={type:"ring",t:2.2};h.satK="call";
   say(h,"Alô, Thiago? Podemos conversar?",4.6,true);
-  var hid=h.id,hn=h.name;later(5,function(){TH.q.push({type:"meet",id:hid});logIt("<b>Thiago Morais</b> atendeu a ligação de <b>"+esc(hn)+"</b> e já está a caminho.")})}
+  later(5.2,function(){var x=find(hid);if(x&&x.satK==="call"&&!x.coffeeStage&&x.mode!=="phone"&&x.mode!=="msg")x.satK="type";
+    TH.q.push({type:"meet",id:hid});logIt("<b>Thiago Morais</b> atendeu a ligação de <b>"+esc(hn)+"</b> e já está a caminho.")})}
 /* ---- Todos os chamados já registrados (com busca) ---- */
 function histModal(){
   openModal('<h2>Todos os chamados</h2><p class="h">Tudo o que já foi registrado, de todas as semanas. Pesquise pelo número, pelo nome ou pela data (ex.: 342866, Samuel, 18/11).</p>'+
@@ -2120,7 +2136,7 @@ if(!S.log.length)logIt("O andar está aberto. Dá uma olhada em quem está dormi
 $("log").innerHTML=S.log.map(function(l){return "<div>"+l+"</div>"}).join("");
 requestAnimationFrame(loop);
 pull();setInterval(pull,5000);setTimeout(function(){if(!SIM.on){try{var c=JSON.parse(localStorage.getItem(STKEY)||"null");if(c&&c.users)applyState(c);else applyState({users:["Daniel","David","Gustavo","Samuel","Taynara"].map(function(n,i){return {u:n.toLowerCase(),name:n,role:"user",desk:i,medals:0}}),tickets:[],events:[]})}catch(e){}}},3500);document.addEventListener("visibilitychange",function(){if(!document.hidden)pull()});
-window.__andar={SAYN:function(){return SAYN},TH:function(){return TH},crown:function(){return crownId},ui:ui,jingle:jingle,AU:AU,reset:function(){SIM.round=-1},clk:function(){return CLK},fix:function(ms){CLK.fixed=ms},adv:function(){simAdvance()},pullNow:function(){pull()},state:function(){return JSON.stringify({time:time,steps:SIM.steps,round:SIM.round,tp:SIM.tp,heroes:S.heroes,PRN:PRN,TH:TH,CAM:CAM,EL:EL,R:R,sparks:sparks,floats:floats,conf:conf,tfx:tfx,ELV:ELV,cof:ui.cof,royal:S.royal,cd:S.crownDay,sd:S.scoldDay,later:SIM.later.length,prnT:prnT,camT:camT,bossT:bossT,crown:crownId,TID:TID})},SIM:function(){return SIM},upd:function(d){update(d)},counts:function(){return {sp:sparks.length,fl:floats.length,cf:conf.length,tfx:tfx.length,seenT:Object.keys(seenT).length,logs:S.log.length}},ghost:function(a){GHOSTS=a||[]},objs:function(){return LASTOBJS},assignDyn:assignDyn,theme:function(t){ui.theme=t;tfx.length=0;conf.length=0},TIDnow:function(){return TID},themeAt:themeAt,TH:function(){return TH},PRN:function(){return PRN},R:function(){return R},EL:function(){return EL},S:function(){return S},ticket:ticket,reject:reject,modeOf:modeOf,pull:pull,cam:function(w){return camStart(w)},CAM:function(){return CAM},callThiagoScene:callThiagoScene,TH2:TH,tok:function(){return tok}};
+window.__andar={dbgS:function(){return S},dbgSay:function(h,t){sayPut(h,t,5)},dbgCall:function(h){callThiagoScene(h)},SAYN:function(){return SAYN},TH:function(){return TH},crown:function(){return crownId},ui:ui,jingle:jingle,AU:AU,reset:function(){SIM.round=-1},clk:function(){return CLK},fix:function(ms){CLK.fixed=ms},adv:function(){simAdvance()},pullNow:function(){pull()},state:function(){return JSON.stringify({time:time,steps:SIM.steps,round:SIM.round,tp:SIM.tp,heroes:S.heroes,PRN:PRN,TH:TH,CAM:CAM,EL:EL,R:R,sparks:sparks,floats:floats,conf:conf,tfx:tfx,ELV:ELV,cof:ui.cof,royal:S.royal,cd:S.crownDay,sd:S.scoldDay,later:SIM.later.length,prnT:prnT,camT:camT,bossT:bossT,crown:crownId,TID:TID})},SIM:function(){return SIM},upd:function(d){update(d)},counts:function(){return {sp:sparks.length,fl:floats.length,cf:conf.length,tfx:tfx.length,seenT:Object.keys(seenT).length,logs:S.log.length}},ghost:function(a){GHOSTS=a||[]},objs:function(){return LASTOBJS},assignDyn:assignDyn,theme:function(t){ui.theme=t;tfx.length=0;conf.length=0},TIDnow:function(){return TID},themeAt:themeAt,TH:function(){return TH},PRN:function(){return PRN},R:function(){return R},EL:function(){return EL},S:function(){return S},ticket:ticket,reject:reject,modeOf:modeOf,pull:pull,cam:function(w){return camStart(w)},CAM:function(){return CAM},callThiagoScene:callThiagoScene,TH2:TH,tok:function(){return tok}};
 })();
 </script>
 </body>
