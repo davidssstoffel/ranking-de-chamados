@@ -1492,7 +1492,7 @@ function frame(){
   crownId=(S.royal&&S.royal.wk===weekKey())?S.royal.id:null;
   c.clearRect(0,0,CW,CH);bgFill();scene();
 }
-var BUBQ=[];
+var BUBQ=[],BUBPOS={},BUBTM=0;
 /* Balões: cada um entra na fila com a posição de quem fala; ao desenhar, os que se sobrepõem sobem em degraus
    (com o rabinho esticado até quem fala), para que dê para ler todos. */
 /* quebra o texto do balão em linhas equilibradas (nenhuma linha muito maior que a outra) */
@@ -1511,15 +1511,27 @@ function flushBub(){
   function geo(e,off,dx){var bx=Math.max(6,Math.min(CW-6-e.bw,Math.round(e.x0-e.bw/2+dx))),by=e.ly-8-e.bh-off,base=Math.max(bx+14,Math.min(bx+e.bw-14,e.x0));return {bx:bx,by:by,base:base}}
   function R(e,x,y,w,h){return {x:e.x0+(x-e.x0)*LS,y:e.y0+(y-e.y0)*LS,w:w*LS,h:h*LS}}
   function ov(r,list,pad){var n=0;for(var i=0;i<list.length;i++){var q=list[i];if(r.x<q.x+q.w+pad&&r.x+r.w+pad>q.x&&r.y<q.y+q.h+pad&&r.y+r.h+pad>q.y)n++}return n}
+  var nowT=performance.now(),fdt=Math.min(.1,Math.max(.001,(nowT-BUBTM)/1000));BUBTM=nowT;var seen={};
   L.forEach(function(e){
-    var tags=TAGR.filter(function(t){return t.own!==e.x0+","+e.y0}),best=null,DX=[0,-40,40,-80,80,-120,120];
-    /* escolhe o lugar com menos conflito: o balão fica colado na cabeça de quem fala (pouco para o lado, pouco para cima) */
-    for(var off=0;off<=36;off+=12)for(var k=0;k<DX.length;k++){
+    var tags=TAGR.filter(function(t){return t.own!==e.x0+","+e.y0}),best=null,DX=[0,-40,40,-80,80],pv=BUBPOS[e.key];
+    /* candidatos extras: encostar o balão ao lado de outro já colocado (um ao lado do outro, com pouca folga) */
+    placed.forEach(function(q,qi){if(qi%2)return;
+      var bxL=e.x0+(q.x-6-e.x0)/LS-e.bw,bxR=e.x0+(q.x+q.w+6-e.x0)/LS,base0=e.x0-e.bw/2;DX.push(bxL-base0,bxR-base0)});
+    for(var off=0;off<=24;off+=12)for(var k=0;k<DX.length;k++){
+      if(Math.abs(DX[k])>170)continue;
       var g=geo(e,off,DX[k]),tx0=Math.min(g.base-7,e.x0),tx1=Math.max(g.base+7,e.x0);
       var rb=R(e,g.bx,g.by,e.bw,e.bh),rt=R(e,tx0,g.by+e.bh,Math.max(8,tx1-tx0),Math.max(0,e.ly-(g.by+e.bh)));
-      var cost=ov(rb,placed,4)*1000+ov(rt,placed,2)*500+ov(rb,tags,3)*700+ov(rt,tags,1)*100+off*3+Math.abs(DX[k])*1.0;
-      if(!best||cost<best.cost)best={cost:cost,g:g,rb:rb,rt:rt}}
-    e.G=best.g;placed.push(best.rb,best.rt)});
+      var dxEff=g.bx-Math.round(e.x0-e.bw/2);
+      var cost=ov(rb,placed,3)*1000+ov(rt,placed,2)*500+ov(rb,tags,3)*700+ov(rt,tags,1)*100+off*6+Math.abs(dxEff)*.9;
+      if(pv)cost+=(Math.abs(off-pv.toff)*.5+Math.abs(dxEff-pv.tdx)*.25); /* histerese: não troca de lugar à toa */
+      if(!best||cost<best.cost)best={cost:cost,off:off,dx:dxEff,rb:rb,rt:rt}}
+    /* suaviza: o balão desliza até o lugar escolhido e acompanha quem anda */
+    var st=BUBPOS[e.key]||(BUBPOS[e.key]={off:best.off,dx:best.dx,toff:best.off,tdx:best.dx});
+    st.toff=best.off;st.tdx=best.dx;var kf=Math.min(1,fdt*9);st.off+=(st.toff-st.off)*kf;st.dx+=(st.tdx-st.dx)*kf;seen[e.key]=1;
+    var g2=geo(e,st.off,st.dx);
+    e.G=g2;var tx02=Math.min(g2.base-7,e.x0),tx12=Math.max(g2.base+7,e.x0);
+    placed.push(R(e,g2.bx,g2.by,e.bw,e.bh),R(e,tx02,g2.by+e.bh,Math.max(8,tx12-tx02),Math.max(0,e.ly-(g2.by+e.bh))))});
+  Object.keys(BUBPOS).forEach(function(k){if(!seen[k])delete BUBPOS[k]});
   L.forEach(function(e){
     c.save();c.translate(e.x0,e.y0);c.scale(LS,LS);c.translate(-e.x0,-e.y0);
     c.font="800 13px Trebuchet MS,sans-serif";
@@ -1655,7 +1667,7 @@ function drawTag(x0,y0,txt,ic,col,bubble){
   c.textAlign="left";c.fillStyle="#fff";c.fillText(ic,lx+6,ly+16);c.fillText(txt,lx+26,ly+16);
   c.restore();
   TAGR.push({x:x0+(lx-x0)*LS,y:y0+(ly-y0)*LS,w:w*LS,h:22*LS,own:x0+","+y0});
-  if(bubble)BUBQ.push({x0:x0,y0:y0,ly:ly,text:bubble});
+  if(bubble)BUBQ.push({x0:x0,y0:y0,ly:ly,text:bubble,key:"t:"+txt});
 }
 function overlay(h){
   var c=cx2,y0,x0,head;
@@ -1682,7 +1694,7 @@ function overlay(h){
   if(h.react){txt2=h.react.type==="wake"?"!":h.react.type==="idea"?"💡":h.react.type==="rej"?"💢":h.react.type==="ring"?"📞":null}
   var bubble=txt2||(h.say&&!(h.mode==="sleep"&&h.loc==="seat")?h.say:(h.mode==="sleep"&&h.say&&h.say.indexOf("Zzz")<0?h.say:null));
   if(h.mode==="sleep"&&h.loc==="seat")bubble=txt2;
-  if(bubble)BUBQ.push({x0:x0,y0:y0,ly:ly,text:bubble});
+  if(bubble)BUBQ.push({x0:x0,y0:y0,ly:ly,text:bubble,key:"h:"+h.id});
   c.restore();
 }
 function rr(x,y,w,h,r){var c=cx2;c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
