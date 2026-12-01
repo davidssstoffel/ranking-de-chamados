@@ -189,30 +189,16 @@ body.mob #umenu{position:fixed;left:8px;right:8px;top:48px;min-width:0;max-heigh
 
   <h3>Lançar chamados</h3>
   <div id="pHeroes"></div>
-  <div class="fl"><input type="text" id="newName" placeholder="Nome do novo colega" maxlength="14" style="flex:1"><button class="btn s" id="addHero">Adicionar</button></div>
 
   <h3>Níveis da semana (base: 12 chamados)</h3>
   <p class="h">Total da <b>semana</b> (segunda a sexta): <b>0</b> dorme · <b>1</b> acorda · <b>2</b> liga o PC · <b>3</b> trabalha · <b>4</b> atende telefone · <b>5</b> telefone e respostas por mensagem · <b>6</b> sai da mesa e vistoria os racks · <b>7</b> ajuda os colegas · <b>8–9</b> pede café pelo telefone, a Elaine traz, e depois faz tarefas exclusivas · <b>10–11</b> dourado · <b>12+</b> lendário. A partir de <b>14</b> reinicia o datacenter e de <b>18</b> vai ao troféu. Chamado rejeitado põe o PC em chamas até ele fechar outro.</p>
-  <h3>Atraso da animação</h3>
-  <p class="h">No sistema, a animação de um chamado roda 6 segundos depois que ele é registrado, ao mesmo tempo em todas as telas. Estes testes locais aparecem só nesta tela e somem na próxima virada de rodada (a cada 20 minutos, :00 :20 :40).</p>
-  <div class="fl" style="margin-top:8px"><input type="number" id="dly" min="0" max="120" style="width:80px"><span>segundos</span></div>
-
   <h3>Cenários</h3>
   <div class="fl">
-    <button class="btn s g" id="scDorm">Todos dormindo</button>
-    <button class="btn s g" id="scMix">Misturar estados</button>
-    <button class="btn s g" id="scCampo">Todos dourados (10)</button>
-    <button class="btn s g" id="newDay">Novo dia (zera “hoje”)</button>
-    <button class="btn s g" id="newWeek">Nova semana (zera tudo)</button>
-    <button class="btn s g" id="scLend">Semana 18+</button>
     <button class="btn s g" id="thCong">Thiago: parabéns</button>
     <button class="btn s g" id="thCrown">Thiago: coroar</button>
     <button class="btn s g" id="thScold">Thiago: bronca</button>
     <button class="btn s g" id="thMeet">Thiago: conversa</button>
     <button class="btn s g" id="thAudit">Thiago: auditoria</button>
-    <button class="btn s g" id="camD">Visita: Danilo (sorteio)</button>
-    <button class="btn s g" id="camI">Visita: Igor</button>
-    <button class="btn s g" id="restTeam">Restaurar equipe</button>
   </div>
   <h3>Visitas raras (Danilo e Igor)</h3>
   <div class="fl">
@@ -227,14 +213,14 @@ body.mob #umenu{position:fixed;left:8px;right:8px;top:48px;min-width:0;max-heigh
   <h3>Temas de datas comemorativas</h3>
   <p class="h" id="thInfo" style="margin:0 0 8px"></p>
   <div class="fl" id="thBtns"></div>
-  <div class="fl" style="margin-top:8px;align-items:center"><input type="date" id="thDate" style="padding:6px 8px;border-radius:8px;border:1px solid #2b3a6e;background:#0f1630;color:#e7ecff"><button class="btn s g" id="thDateGo">Simular essa data</button></div>
+  <div class="fl" style="margin-top:8px;align-items:center"><input type="date" id="thDate" style="padding:6px 8px;border-radius:8px;border:1px solid #2b3a6e;background:#0f1630;color:#e7ecff"><button class="btn s g" id="thDateGo">Simular essa data</button><button class="btn s" id="thDateOff">Voltar para hoje</button></div>
+  <p class="h" id="simInfo" style="margin:8px 0 4px"></p>
+  <div class="fl" id="bdBtns"></div>
   <label class="sw"><input type="checkbox" id="friT"> Simular sexta-feira (festa no cenário)</label>
-  <label class="sw"><input type="checkbox" id="auto"> Simular a equipe sozinha</label>
   <label class="sw"><input type="checkbox" id="rmToggle"> Reduzir animações</label>
 
   <h3>Crônicas do andar</h3>
   <div class="log" id="log"></div>
-  <div class="fl" style="margin-top:14px"><button class="btn s r" id="resetAll">Recomeçar a demonstração</button></div>
 </aside>
 
 <script>
@@ -309,7 +295,8 @@ function wallMs(){return SIM.on?SIM.A+time*1000:nowMs()}   /* "agora" do jogo */
 var S, ui={sel:null,k:1,fri:false,theme:"auto",bday:"auto",photoFor:null,cof:0}, time=0, sparks=[], floats=[], conf=[];
 function weekKey(ms){var d=new Date(spDate(ms==null?wallMs():ms)),k=(d.getDay()+6)%7;d.setDate(d.getDate()-k);return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
 function dayKey(ms){var d=spDate(ms==null?wallMs():ms);return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
-function isFri(){return ui.fri||spDate(wallMs()).getDay()===5}
+function simDate(){return ui.sim?new Date(ui.sim):spDate(wallMs())}
+function isFri(){return ui.fri||(ui.sim?new Date(ui.sim):spDate(wallMs())).getDay()===5}
 
 /* ---- Temas de datas comemorativas ----
    themeAt(data) devolve o tema do dia; ui.theme força um tema (botões de teste). */
@@ -349,7 +336,7 @@ function themeAt(d){
   return null}
 var TID=null;
 var _thK="",_thV=null;
-function themeNow(){if(ui.theme==="off")return null;if(ui.theme&&ui.theme!=="auto")return ui.theme;var k=Math.floor(wallMs()/60000)+"|"+ui.bday;if(k!==_thK){_thK=k;_thV=bdayAny(spDate(wallMs()))?null:themeAt(spDate(wallMs()))}return _thV}
+function themeNow(){if(ui.theme==="off")return null;if(ui.theme&&ui.theme!=="auto")return ui.theme;var k=Math.floor(wallMs()/60000)+"|"+ui.bday+"|"+ui.sim;if(k!==_thK){_thK=k;_thV=bdayAny(simDate())?null:themeAt(simDate())}return _thV}
 function themeCfg(){return TID?THEMES[TID]:null}
 function uid(){return "h"+Math.random().toString(36).slice(2,9)}
 function $(id){return document.getElementById(id)}
@@ -950,14 +937,14 @@ function drawFlames(x,y,k){var c=cx2,g=c.createRadialGradient(x,y-10,2,x,y-10,46
 var BDAYS={david:[15,2],taynara:[24,2],daniel:[18,12],samuel:[16,2],gustavo:[8,7]};
 function bdayToday(){
   if(ui.bday==="off")return [];
-  var d=spDate(wallMs()),dd=d.getDate(),mm=d.getMonth()+1,out=[];
+  var d=simDate(),dd=d.getDate(),mm=d.getMonth()+1,out=[];
   S.heroes.forEach(function(h){var b=BDAYS[h.name.toLowerCase()];if(b&&((b[0]===dd&&b[1]===mm)||ui.bday===h.name.toLowerCase()))out.push(h.name)});
   return out}
 function bdayAny(d){if(ui.bday==="off")return false;var dd=d.getDate(),mm=d.getMonth()+1;if(ui.bday&&ui.bday!=="auto")return true;for(var k in BDAYS)if(BDAYS[k][0]===dd&&BDAYS[k][1]===mm)return true;return false}
 /* semana do aniversário (e ainda não é o dia): aviso de lembrete */
 function bdayWeek(){
   if(ui.bday==="off")return [];
-  var d=spDate(wallMs()),D=864e5,y=d.getFullYear();
+  var d=simDate(),D=864e5,y=d.getFullYear();
   function mon(t){var x=new Date(t);x=new Date(x.getFullYear(),x.getMonth(),x.getDate());return x.getTime()-((x.getDay()+6)%7)*D}
   var M=mon(d.getTime()),today=new Date(y,d.getMonth(),d.getDate()).getTime(),out=[],WD=["dom","seg","ter","qua","qui","sex","sáb"];
   S.heroes.forEach(function(h){var b=BDAYS[h.name.toLowerCase()];if(!b)return;
@@ -1673,46 +1660,38 @@ function buildPanelHeroes(){
       else if(a==="del"){S.heroes=S.heroes.filter(function(x){return x!==h});if(ui.sel===h.id)ui.sel=null;save();refresh();logIt("<b>"+esc(h.name)+"</b> saiu do andar.")}});
     box.appendChild(r);
   });
-  $("dly").value=S.delay||0;
 }
-function togglePanel(on){if(!isAdmin()){return}var p=$("panel");p.classList.toggle("on",typeof on==="boolean"?on:!p.classList.contains("on"))}
+function togglePanel(on){if(!isAdmin()){return}var p=$("panel");try{SIMINFO()}catch(e){}p.classList.toggle("on",typeof on==="boolean"?on:!p.classList.contains("on"))}
 $("pClose").onclick=function(){togglePanel(false)};
 $("bFull").onclick=function(){if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen()};
-function addHero(){
-  var v=$("newName").value.trim();if(!v){$("newName").focus();return}
-  var d=freeDesk();if(d<0){logIt("O andar só tem 7 mesas.");return}
-  S.heroes.push(mkHero(v,d,0,0));$("newName").value="";save();refresh();logIt("<b>"+esc(v)+"</b> ocupou uma mesa no andar.");
-}
-$("addHero").onclick=addHero;$("newName").addEventListener("keydown",function(e){if(e.key==="Enter")addHero()});
-$("dly").onchange=function(){S.delay=Math.max(0,Math.min(120,+this.value||0));save()};
 $("friT").onchange=function(){ui.fri=this.checked;refresh()};
 $("fileIn").onchange=function(){var f=this.files[0],h=find(ui.photoFor);if(!f||!h)return;var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var s=Math.min(im.width,im.height),cv=document.createElement("canvas");cv.width=cv.height=96;cv.getContext("2d").drawImage(im,(im.width-s)/2,(im.height-s)/4,s,s,0,0,96,96);h.photo=cv.toDataURL("image/jpeg",.8);save();refresh()};im.src=r.result};r.readAsDataURL(f);this.value=""};
 $("thCong").onclick=function(){var h=find(ui.sel)||S.heroes[0];if(h)TH.q.push({type:"cong",id:h.id,n:Math.max(5,Math.floor(h.week/5)*5)})};
 $("thCrown").onclick=function(){var l=ranked()[0];if(l)TH.q.push({type:"crown",id:l.id})};
 $("thMeet").onclick=function(){var h=find(ui.sel)||S.heroes[0];if(h)callThiagoScene(h)};
 $("thAudit").onclick=function(){var h=find(ui.sel)||S.heroes[0];if(h)TH.q.push({type:"audit",id:h.id,nums:["12345"]})};
-$("camD").onclick=function(){camStart("danilo")};$("camI").onclick=function(){camStart("igor")};
-function thInfoUpd(){var id=themeNow(),cf=id&&THEMES[id];$("thInfo").innerHTML="Tema agora: <b>"+(cf?cf.ic+" "+cf.nm:"nenhum (dia comum)")+"</b>"+(ui.theme==="auto"?" · automático pela data de hoje":" · forçado para teste")}
+var SIMINFO=function(){};
+function thInfoUpd(){var id=themeNow(),cf=id&&THEMES[id];$("thInfo").innerHTML="Tema agora: <b>"+(cf?cf.ic+" "+cf.nm:"nenhum (dia comum)")+"</b>"+(ui.theme==="auto"?(ui.sim?" · automático pela data simulada":" · automático pela data de hoje"):" · forçado para teste")}
 (function(){var h="";THORDER.forEach(function(id){var t=THEMES[id];h+='<button class="btn s g" data-th="'+id+'">'+t.ic+" "+t.nm+"</button>"});
   h+='<button class="btn s g" data-th="off">Sem tema</button><button class="btn s" data-th="auto">Automático (data de hoje)</button>';$("thBtns").innerHTML=h;
   $("thBtns").onclick=function(e){var t=e.target.getAttribute&&e.target.getAttribute("data-th");if(!t)return;ui.theme=t;tfx.length=0;conf.length=0;thInfoUpd()};
-  $("thDateGo").onclick=function(){var v=$("thDate").value;if(!v)return;var q=v.split("-"),id=themeAt(new Date(+q[0],+q[1]-1,+q[2]));ui.theme=id||"off";tfx.length=0;conf.length=0;thInfoUpd()};
+  function simSet(d){ui.sim=d?new Date(d.getFullYear(),d.getMonth(),d.getDate(),12).getTime():null;ui.theme="auto";ui.bday="auto";_thK="";tfx.length=0;conf.length=0;thInfoUpd();simInfoUpd()}
+  var WD=["domingo","segunda","terça","quarta","quinta","sexta","sábado"];
+  function fd(d){return WD[d.getDay()]+" "+("0"+d.getDate()).slice(-2)+"/"+("0"+(d.getMonth()+1)).slice(-2)+"/"+d.getFullYear()}
+  function simInfoUpd(){if(!S||!S.heroes)return;var d=simDate(),th=themeNow(),cf=th&&THEMES[th],bn=bdayToday(),bw=bdayWeek();
+    $("simInfo").innerHTML=(ui.sim?"Simulando <b>"+fd(d)+"</b>":"Data de <b>hoje</b> ("+fd(d)+")")+" · tema: <b>"+(cf?cf.ic+" "+cf.nm:"nenhum")+"</b> · aniversário no dia: <b>"+(bn.length?bn.join(" e "):"ninguém")+"</b> · aviso da semana: <b>"+(bw.length?bw.map(function(x){return x.n+" ("+x.t+")"}).join(", "):"nenhum")+"</b>"}
+  $("thDateGo").onclick=function(){var v=$("thDate").value;if(!v)return;var q=v.split("-");simSet(new Date(+q[0],+q[1]-1,+q[2]))};
+  $("thDateOff").onclick=function(){$("thDate").value="";simSet(null)};
+  var bh="";Object.keys(BDAYS).forEach(function(k){var b=BDAYS[k],t=spDate(wallMs()),y=t.getFullYear(),dt=new Date(y,b[1]-1,b[0]);if(dt<new Date(y,t.getMonth(),t.getDate()))dt=new Date(y+1,b[1]-1,b[0]);
+    var nm=k.charAt(0).toUpperCase()+k.slice(1),mo=new Date(dt.getFullYear(),dt.getMonth(),dt.getDate()-((dt.getDay()+6)%7));
+    bh+='<button class="btn s g" data-sd="'+dt.getTime()+'" data-sw="'+mo.getTime()+'">🎂 '+nm+': semana</button><button class="btn s g" data-sd="'+dt.getTime()+'">🎂 '+nm+': dia</button>'});
+  $("bdBtns").innerHTML=bh;
+  $("bdBtns").onclick=function(e){var b=e.target;if(!b.getAttribute)return;var w=b.getAttribute("data-sw"),d=b.getAttribute("data-sd");if(!d)return;var dd=new Date(+(w||d));$("thDate").value=dd.getFullYear()+"-"+("0"+(dd.getMonth()+1)).slice(-2)+"-"+("0"+dd.getDate()).slice(-2);simSet(dd)};
   document.querySelectorAll("[data-cam]").forEach(function(b){b.onclick=function(){var k=b.getAttribute("data-cam");
     if(k==="igor")camStart("igor");else if(k==="batman"||k==="superman")camStart("danilo",{costume:k});else if(k==="normal")camStart("danilo",{costume:null});else camStart("danilo",{spawn:k})}});
-  thInfoUpd()})();
+  SIMINFO=simInfoUpd;thInfoUpd()})();
 $("thScold").onclick=function(){if(S.heroes.length>1){var w=S.heroes.slice().sort(function(a,b){return a.today-b.today})[0];TH.q.push({type:"scold",id:w.id})}};
-$("restTeam").onclick=ensureTeam;
-$("newDay").onclick=newDay;$("newWeek").onclick=newWeek;
-$("scLend").onclick=function(){S.heroes.forEach(function(h){var d=18-h.week;if(d>0){h.week+=d;h.today+=d}});logIt("Cenário: semana excelente (18 chamados).");save();refresh()};
-$("scDorm").onclick=function(){S.heroes.forEach(function(h){h.today=0;h.week=0;h.times=[];h.fire=0});logIt("Cenário: todo mundo dormindo.");save();refresh()};
-$("scCampo").onclick=function(){S.heroes.forEach(function(h){var d=10-h.week;if(d>0){h.week+=d;h.today+=d}});logIt("Cenário: todo mundo dourado.");save();refresh()};
-$("scMix").onclick=function(){var vals=[0,2,3,4,5,6,8,12];S.heroes.forEach(function(h,i){h.week=vals[i%8];h.today=Math.min(h.today,h.week)});logIt("Cenário: estados misturados.");save();refresh()};
-$("resetAll").onclick=function(){if(confirm("Apagar tudo e recomeçar a demonstração?")){S=seed();ui.sel=null;save();refresh();logIt("Demonstração recomeçada.")}};
 $("rmToggle").onchange=function(){document.body.classList.toggle("rm",this.checked)};
-var autoT=null;
-$("auto").onchange=function(){clearInterval(autoT);if(!this.checked)return;
-  autoT=setInterval(function(){if(!S.heroes.length)return;var w=S.heroes.map(function(_,i){return S.heroes.length-i+1}),sum=w.reduce(function(a,b){return a+b},0),r=Math.random()*sum,k=0;
-    while(r>w[k]){r-=w[k];k++}var h=S.heroes[k],q=Math.random();if(q<.07)reject(h.id);else ticketQ(h.id,q>.9?2:1)},2000)};
 addEventListener("keydown",function(e){
   if(/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName))return;
   if($("modal").classList.contains("on")){if(e.key==="Escape")closeModal();return}
