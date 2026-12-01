@@ -1677,7 +1677,6 @@ function walker(h){
   if(h.react&&h.react.type==="rej")o.mouth="sad";
   var roy=isRoyal(h);
   var lift=(h.act&&h.act.kind==="ladder")?38:0;if(lift){o.arms="up";o.front=false;o.tool=false}
-  if(m==="coffee"&&!h.act&&h.coffeed)drawCart(p[0]+(h.fx>0?20:-20),p[1],h.fx);
   if(gold)goldGlow(p[0],p[1]);
   if(roy)royalBack(p[0],p[1]-lift);
   drawPerson(h,p[0],p[1]-lift,o);
