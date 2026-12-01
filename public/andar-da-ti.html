@@ -941,14 +941,14 @@ function bdayToday(){
   S.heroes.forEach(function(h){var b=BDAYS[h.name.toLowerCase()];if(b&&((b[0]===dd&&b[1]===mm)||ui.bday===h.name.toLowerCase()))out.push(h.name)});
   return out}
 function bdayAny(d){if(ui.bday==="off")return false;var dd=d.getDate(),mm=d.getMonth()+1;if(ui.bday&&ui.bday!=="auto")return true;for(var k in BDAYS)if(BDAYS[k][0]===dd&&BDAYS[k][1]===mm)return true;return false}
-/* semana do aniversário (e ainda não é o dia): aviso de lembrete */
+/* aviso de aniversário: desde a segunda da semana (aniversário de qua a dom) ou desde a segunda da semana anterior (aniversário na seg ou ter), até o dia anterior */
 function bdayWeek(){
   if(ui.bday==="off")return [];
   var d=simDate(),D=864e5,y=d.getFullYear();
   function mon(t){var x=new Date(t);x=new Date(x.getFullYear(),x.getMonth(),x.getDate());return x.getTime()-((x.getDay()+6)%7)*D}
   var M=mon(d.getTime()),today=new Date(y,d.getMonth(),d.getDate()).getTime(),out=[],WD=["dom","seg","ter","qua","qui","sex","sáb"];
   S.heroes.forEach(function(h){var b=BDAYS[h.name.toLowerCase()];if(!b)return;
-    [y,y+1].forEach(function(yy){var t=new Date(yy,b[1]-1,b[0]).getTime();if(mon(t)===M&&t>today)out.push({n:h.name,t:WD[new Date(t).getDay()]+" "+("0"+b[0]).slice(-2)+"/"+("0"+b[1]).slice(-2)})})});
+    [y,y+1].forEach(function(yy){var t=new Date(yy,b[1]-1,b[0]).getTime();var bd=new Date(t),w0=new Date(bd.getFullYear(),bd.getMonth(),bd.getDate()-((bd.getDay()+6)%7)-(bd.getDay()===1||bd.getDay()===2?7:0)).getTime();if(today>=w0&&t>today)out.push({n:h.name,t:WD[new Date(t).getDay()]+" "+("0"+b[0]).slice(-2)+"/"+("0"+b[1]).slice(-2)})})});
   return out}
 var BDN=[],BWK=[];
 function freeDeskFirst(){for(var d=0;d<7;d++){if(!S.heroes.some(function(x){return x.desk===d}))return d}return -1}
