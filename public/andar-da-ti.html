@@ -1511,27 +1511,12 @@ function flushBub(){
   function geo(e,off,dx){var bx=Math.max(6,Math.min(CW-6-e.bw,Math.round(e.x0-e.bw/2+dx))),by=e.ly-8-e.bh-off,base=Math.max(bx+14,Math.min(bx+e.bw-14,e.x0));return {bx:bx,by:by,base:base}}
   function R(e,x,y,w,h){return {x:e.x0+(x-e.x0)*LS,y:e.y0+(y-e.y0)*LS,w:w*LS,h:h*LS}}
   function ov(r,list,pad){var n=0;for(var i=0;i<list.length;i++){var q=list[i];if(r.x<q.x+q.w+pad&&r.x+r.w+pad>q.x&&r.y<q.y+q.h+pad&&r.y+r.h+pad>q.y)n++}return n}
-  var seen={};
-  /* quem anda: balão fixo bem em cima da cabeça (sem desvio), acompanha o movimento; quem está sentado: lugar escolhido uma vez e mantido */
-  L.sort(function(a,b){return (b.walk?1:0)-(a.walk?1:0)||b.y0-a.y0});
+  /* como no começo: o balão fica em cima de quem fala (acompanha quem anda); só sobe se bater em outro balão */
+  L.sort(function(a,b){return b.y0-a.y0});
   L.forEach(function(e){
-    var tags=TAGR.filter(function(t){return t.own!==e.x0+","+e.y0}),pv=BUBPOS[e.key],off,dx;seen[e.key]=1;
-    if(e.walk){off=0;dx=0;delete BUBPOS[e.key]}
-    else if(pv&&pv.text===e.text){off=pv.off;dx=pv.dx}
-    else{
-      var best=null,DX=[0,-40,40,-80,80];
-      placed.forEach(function(q,qi){if(qi%2)return;DX.push(e.x0+(q.x-6-e.x0)/LS-e.bw-(e.x0-e.bw/2),e.x0+(q.x+q.w+6-e.x0)/LS-(e.x0-e.bw/2))});
-      for(var o2=0;o2<=24;o2+=12)for(var k=0;k<DX.length;k++){
-        if(Math.abs(DX[k])>170)continue;
-        var g=geo(e,o2,DX[k]),tx0=Math.min(g.base-7,e.x0),tx1=Math.max(g.base+7,e.x0);
-        var rb=R(e,g.bx,g.by,e.bw,e.bh),rt=R(e,tx0,g.by+e.bh,Math.max(8,tx1-tx0),Math.max(0,e.ly-(g.by+e.bh)));
-        var dxe=g.bx-Math.round(e.x0-e.bw/2);
-        var cost=ov(rb,placed,3)*1000+ov(rt,placed,2)*500+ov(rb,tags,3)*700+ov(rt,tags,1)*100+o2*6+Math.abs(dxe)*.9;
-        if(!best||cost<best.cost)best={cost:cost,off:o2,dx:dxe}}
-      off=best.off;dx=best.dx;BUBPOS[e.key]={off:off,dx:dx,text:e.text}}
-    var g2=geo(e,off,dx);e.G=g2;var tx02=Math.min(g2.base-7,e.x0),tx12=Math.max(g2.base+7,e.x0);
-    placed.push(R(e,g2.bx,g2.by,e.bw,e.bh),R(e,tx02,g2.by+e.bh,Math.max(8,tx12-tx02),Math.max(0,e.ly-(g2.by+e.bh))))});
-  Object.keys(BUBPOS).forEach(function(k){if(!seen[k])delete BUBPOS[k]});
+    var off=0;
+    for(var g=0;g<14;g++){var gg=geo(e,off,0),r=R(e,gg.bx,gg.by,e.bw,e.bh);if(!ov(r,placed,4))break;off+=e.bh+4}
+    var g2=geo(e,off,0);e.G=g2;placed.push(R(e,g2.bx,g2.by,e.bw,e.bh))});
   L.forEach(function(e){
     c.save();c.translate(e.x0,e.y0);c.scale(LS,LS);c.translate(-e.x0,-e.y0);
     c.font="800 13px Trebuchet MS,sans-serif";
