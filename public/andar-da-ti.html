@@ -1645,9 +1645,9 @@ function royalFront(x,y){var c=cx2,u=U;c.save();c.translate(Math.round(x),Math.r
 var LS=1;
 function drawTag(x0,y0,txt,ic,col,bubble,top){
   var c=cx2;c.save();c.translate(x0,y0);c.scale(LS,LS);c.translate(-x0,-y0);
-  c.font="800 13px Trebuchet MS,sans-serif";var w=c.measureText(txt).width+34,lx=Math.round(x0-w/2),ly=Math.round(y0-22);
-  c.fillStyle="rgba(10,14,32,.88)";rr(lx,ly,w,22,11);c.fill();c.strokeStyle=col;c.lineWidth=2;c.stroke();
-  c.textAlign="left";c.fillStyle="#fff";c.fillText(ic,lx+6,ly+16);c.fillText(txt,lx+26,ly+16);
+  c.font="800 10px Trebuchet MS,sans-serif";var w=c.measureText(txt).width+14,lx=Math.round(x0-w/2),ly=Math.round(y0-17);
+  c.fillStyle="rgba(10,14,32,.88)";rr(lx,ly,w,17,8.5);c.fill();c.strokeStyle=col;c.lineWidth=1.6;c.stroke();
+  c.textAlign="left";c.fillStyle="#fff";c.fillText(txt,lx+7,ly+12.5);
   c.restore();
   if(bubble)BUBQ.push({x0:x0,y0:y0,ly:ly,text:bubble,top:top});
 }
@@ -1659,11 +1659,11 @@ function overlay(h){
     c.strokeStyle="rgba(108,196,255,"+(.6+Math.sin(time*5)*.3)+")";c.lineWidth=3;c.beginPath();c.ellipse(b[0],b[1]+2,22,10,0,0,6.28);c.stroke()}
   c.save();c.translate(x0,y0);c.scale(LS,LS);c.translate(-x0,-y0);
   // etiqueta: estado + nome + hoje
-  var st=STATE[h.mode||"sleep"],txt=h.name,fs=13;
-  c.font="800 "+fs+"px Trebuchet MS,sans-serif";var w=c.measureText(txt).width+34;
-  var lx=Math.round(x0-w/2),ly=Math.round(y0-22-(isRoyal(h)?16:0));
-  c.fillStyle="rgba(10,14,32,.88)";rr(lx,ly,w,22,11);c.fill();c.strokeStyle=SHIRTS[h.desk%8];c.lineWidth=2;c.stroke();
-  c.textAlign="left";c.fillStyle="#fff";c.fillText(st.ic,lx+6,ly+16);c.fillText(txt,lx+26,ly+16);
+  var st=STATE[h.mode||"sleep"],txt=h.name,fs=10;
+  c.font="800 "+fs+"px Trebuchet MS,sans-serif";var w=c.measureText(txt).width+14;
+  var lx=Math.round(x0-w/2),ly=Math.round(y0-17-(isRoyal(h)?16:0));
+  c.fillStyle="rgba(10,14,32,.88)";rr(lx,ly,w,17,8.5);c.fill();c.strokeStyle=SHIRTS[h.desk%8];c.lineWidth=1.6;c.stroke();
+  c.textAlign="left";c.fillStyle="#fff";c.fillText(txt,lx+7,ly+12.5);
   // Zzz
   if(h.loc==="seat"&&h.mode==="sleep"){
     c.fillStyle="#bcd0ff";c.strokeStyle="#0a0f20";c.lineWidth=3;c.textAlign="center";
