@@ -1511,25 +1511,25 @@ function flushBub(){
   function geo(e,off,dx){var bx=Math.max(6,Math.min(CW-6-e.bw,Math.round(e.x0-e.bw/2+dx))),by=e.ly-8-e.bh-off,base=Math.max(bx+14,Math.min(bx+e.bw-14,e.x0));return {bx:bx,by:by,base:base}}
   function R(e,x,y,w,h){return {x:e.x0+(x-e.x0)*LS,y:e.y0+(y-e.y0)*LS,w:w*LS,h:h*LS}}
   function ov(r,list,pad){var n=0;for(var i=0;i<list.length;i++){var q=list[i];if(r.x<q.x+q.w+pad&&r.x+r.w+pad>q.x&&r.y<q.y+q.h+pad&&r.y+r.h+pad>q.y)n++}return n}
-  var nowT=performance.now(),fdt=Math.min(.1,Math.max(.001,(nowT-BUBTM)/1000));BUBTM=nowT;var seen={};
+  var seen={};
+  /* quem anda: balão fixo bem em cima da cabeça (sem desvio), acompanha o movimento; quem está sentado: lugar escolhido uma vez e mantido */
+  L.sort(function(a,b){return (b.walk?1:0)-(a.walk?1:0)||b.y0-a.y0});
   L.forEach(function(e){
-    var tags=TAGR.filter(function(t){return t.own!==e.x0+","+e.y0}),best=null,DX=[0,-40,40,-80,80],pv=BUBPOS[e.key];
-    /* candidatos extras: encostar o balão ao lado de outro já colocado (um ao lado do outro, com pouca folga) */
-    placed.forEach(function(q,qi){if(qi%2)return;
-      var bxL=e.x0+(q.x-6-e.x0)/LS-e.bw,bxR=e.x0+(q.x+q.w+6-e.x0)/LS,base0=e.x0-e.bw/2;DX.push(bxL-base0,bxR-base0)});
-    for(var off=0;off<=24;off+=12)for(var k=0;k<DX.length;k++){
-      if(Math.abs(DX[k])>170)continue;
-      var g=geo(e,off,DX[k]),tx0=Math.min(g.base-7,e.x0),tx1=Math.max(g.base+7,e.x0);
-      var rb=R(e,g.bx,g.by,e.bw,e.bh),rt=R(e,tx0,g.by+e.bh,Math.max(8,tx1-tx0),Math.max(0,e.ly-(g.by+e.bh)));
-      var dxEff=g.bx-Math.round(e.x0-e.bw/2);
-      var cost=ov(rb,placed,3)*1000+ov(rt,placed,2)*500+ov(rb,tags,3)*700+ov(rt,tags,1)*100+off*6+Math.abs(dxEff)*.9;
-      if(pv)cost+=(Math.abs(off-pv.toff)*.5+Math.abs(dxEff-pv.tdx)*.25); /* histerese: não troca de lugar à toa */
-      if(!best||cost<best.cost)best={cost:cost,off:off,dx:dxEff,rb:rb,rt:rt}}
-    /* suaviza: o balão desliza até o lugar escolhido e acompanha quem anda */
-    var st=BUBPOS[e.key]||(BUBPOS[e.key]={off:best.off,dx:best.dx,toff:best.off,tdx:best.dx});
-    st.toff=best.off;st.tdx=best.dx;var kf=Math.min(1,fdt*9);st.off+=(st.toff-st.off)*kf;st.dx+=(st.tdx-st.dx)*kf;seen[e.key]=1;
-    var g2=geo(e,st.off,st.dx);
-    e.G=g2;var tx02=Math.min(g2.base-7,e.x0),tx12=Math.max(g2.base+7,e.x0);
+    var tags=TAGR.filter(function(t){return t.own!==e.x0+","+e.y0}),pv=BUBPOS[e.key],off,dx;seen[e.key]=1;
+    if(e.walk){off=0;dx=0;delete BUBPOS[e.key]}
+    else if(pv&&pv.text===e.text){off=pv.off;dx=pv.dx}
+    else{
+      var best=null,DX=[0,-40,40,-80,80];
+      placed.forEach(function(q,qi){if(qi%2)return;DX.push(e.x0+(q.x-6-e.x0)/LS-e.bw-(e.x0-e.bw/2),e.x0+(q.x+q.w+6-e.x0)/LS-(e.x0-e.bw/2))});
+      for(var o2=0;o2<=24;o2+=12)for(var k=0;k<DX.length;k++){
+        if(Math.abs(DX[k])>170)continue;
+        var g=geo(e,o2,DX[k]),tx0=Math.min(g.base-7,e.x0),tx1=Math.max(g.base+7,e.x0);
+        var rb=R(e,g.bx,g.by,e.bw,e.bh),rt=R(e,tx0,g.by+e.bh,Math.max(8,tx1-tx0),Math.max(0,e.ly-(g.by+e.bh)));
+        var dxe=g.bx-Math.round(e.x0-e.bw/2);
+        var cost=ov(rb,placed,3)*1000+ov(rt,placed,2)*500+ov(rb,tags,3)*700+ov(rt,tags,1)*100+o2*6+Math.abs(dxe)*.9;
+        if(!best||cost<best.cost)best={cost:cost,off:o2,dx:dxe}}
+      off=best.off;dx=best.dx;BUBPOS[e.key]={off:off,dx:dx,text:e.text}}
+    var g2=geo(e,off,dx);e.G=g2;var tx02=Math.min(g2.base-7,e.x0),tx12=Math.max(g2.base+7,e.x0);
     placed.push(R(e,g2.bx,g2.by,e.bw,e.bh),R(e,tx02,g2.by+e.bh,Math.max(8,tx12-tx02),Math.max(0,e.ly-(g2.by+e.bh))))});
   Object.keys(BUBPOS).forEach(function(k){if(!seen[k])delete BUBPOS[k]});
   L.forEach(function(e){
@@ -1576,7 +1576,7 @@ function scene1(){
       drawChairBack(d);
       if(h&&h.loc==="seat"&&h.mode){seatedPerson(h)}
     }});
-    objs.push({k:o.cx+1.2+DESK_ROW[o.row]+1.0,b:[o.cx-1.2,DESK_ROW[o.row],o.cx+1.2,DESK_ROW[o.row]+1.0],f:function(){drawDesk(d,h);if(h&&h.loc==="seat"&&h.mode==="sleep")sleepOverlay(h,d)}});
+    objs.push({k:o.cx+1.2+DESK_ROW[o.row]+1.0,b:[o.cx-1.2,DESK_ROW[o.row],o.cx+1.2,DESK_ROW[o.row]+1.0],f:function(){drawDesk(d,h);if(h&&h.loc==="seat"&&h.mode==="sleep"&&h.satK!=="call")sleepOverlay(h,d)}});
   })(d);
   // pessoas andando
   S.heroes.forEach(function(h){if(h.loc==="away"){objs.push({k:0,dyn:[h.x,h.y],f:function(){walker(h)}})}});
@@ -1598,8 +1598,9 @@ function scene1(){
 function seatedPerson(h){
   var s=seatOf(h.desk),p=P(s.x,s.y,0),o={seated:true,front:true,fx:0};
   var m=h.mode,rj=h.react&&h.react.type==="rej";
-  if(m==="sleep")return; // desenhado depois da mesa (sleepOverlay)
-  if(h.fire===1){o.arms="up";o.mouth="open";o.headDy=Math.sin(time*20)>0?-1:0}
+  if(m==="sleep"&&h.satK!=="call")return; // desenhado depois da mesa (sleepOverlay)
+  if(h.satK==="call"&&h.fire!==1){o.phone=true;o.eyes="open";o.mouth=Math.sin(time*9)>0?"open":null}
+  else if(h.fire===1){o.arms="up";o.mouth="open";o.headDy=Math.sin(time*20)>0?-1:0}
   else if(h.fire===2){o.arms="type"}
   else if(m==="idle"){o.eyes=Math.sin(time*1.1+h.desk*3)>.97?"closed":"open";
     if(h.react&&h.react.type==="wake"){o.arms="up";o.mouth="open"}
@@ -1667,7 +1668,7 @@ function drawTag(x0,y0,txt,ic,col,bubble){
   c.textAlign="left";c.fillStyle="#fff";c.fillText(ic,lx+6,ly+16);c.fillText(txt,lx+26,ly+16);
   c.restore();
   TAGR.push({x:x0+(lx-x0)*LS,y:y0+(ly-y0)*LS,w:w*LS,h:22*LS,own:x0+","+y0});
-  if(bubble)BUBQ.push({x0:x0,y0:y0,ly:ly,text:bubble,key:"t:"+txt});
+  if(bubble)BUBQ.push({x0:x0,y0:y0,ly:ly,text:bubble,key:"t:"+txt,walk:true});
 }
 function overlay(h){
   var c=cx2,y0,x0,head;
@@ -1692,9 +1693,10 @@ function overlay(h){
   // balão de fala
   var txt2=null,col="#fff";
   if(h.react){txt2=h.react.type==="wake"?"!":h.react.type==="idea"?"💡":h.react.type==="rej"?"💢":h.react.type==="ring"?"📞":null}
-  var bubble=txt2||(h.say&&!(h.mode==="sleep"&&h.loc==="seat")?h.say:(h.mode==="sleep"&&h.say&&h.say.indexOf("Zzz")<0?h.say:null));
-  if(h.mode==="sleep"&&h.loc==="seat")bubble=txt2;
-  if(bubble)BUBQ.push({x0:x0,y0:y0,ly:ly,text:bubble,key:"h:"+h.id});
+  var slp=h.mode==="sleep"&&h.loc==="seat"&&h.satK!=="call";
+  var bubble=txt2||(h.say&&!slp?h.say:(h.mode==="sleep"&&h.say&&h.say.indexOf("Zzz")<0?h.say:null));
+  if(slp)bubble=txt2;
+  if(bubble)BUBQ.push({x0:x0,y0:y0,ly:ly,text:bubble,key:"h:"+h.id,walk:h.loc!=="seat"});
   c.restore();
 }
 function rr(x,y,w,h,r){var c=cx2;c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
@@ -1945,14 +1947,15 @@ function chamarThiago(){
     if(st===200){closeModal();logIt("<b>"+esc(cur.name)+"</b> ligou para o Thiago.")}
     else alert(j.error||"Não foi possível ligar para o Thiago.")})}
 function callThiagoScene(h,tries){
-  if(!h||h.hold||TH.q.some(function(q){return q.id===h.id}))return;
-  var hid=h.id,hn=h.name;tries=tries||0;
-  /* só liga quem está sentado na própria mesa, acordado e sem outra ligação; os outros esperam voltar para a mesa */
-  var ok=h.loc==="seat"&&h.mode&&h.mode!=="sleep"&&!h.coffeeStage;
-  if(!ok){
-    if(tries<24){later(2.5,function(){var x=find(hid);if(x)callThiagoScene(x,tries+1)});return}
+  tries=tries||0;
+  if(!h||(tries===0&&(h.hold||TH.q.some(function(q){return q.id===h.id}))))return;
+  var hid=h.id,hn=h.name;
+  /* a ligação sai da mesa: quem está fora volta para a mesa primeiro; quem dorme acorda para ligar */
+  if(h.loc!=="seat"||h.coffeeStage){
+    if(h.loc==="away"&&!h.scr&&!h.returning&&!TH.q.length){var ln=0,bd=1e9;LY.forEach(function(l,i){var d=Math.abs(l-h.y);if(d<bd){bd=d;ln=i}});h.hold=true;h.act=null;h.returning=true;h.path=routeToSeat(h,{ax:nearV(h.x),line:ln})}
+    if(tries<45){later(1,function(){var x=find(hid);if(x)callThiagoScene(x,tries+1)});return}
     TH.q.push({type:"meet",id:hid});logIt("<b>Thiago Morais</b> foi chamar <b>"+esc(hn)+"</b> para conversar na sala.");return}
-  h.react={type:"ring",t:2.2};h.satK="call";
+  h.hold=true;h.react={type:"ring",t:2.2};h.satK="call";h.satT=6;
   say(h,"Alô, Thiago? Podemos conversar?",4.6,true);
   /* Thiago sai do elevador logo depois do "alô" e chega à mesa uns 8 s depois da ligação */
   later(1.6,function(){TH.q.push({type:"meet",id:hid});logIt("<b>Thiago Morais</b> atendeu a ligação de <b>"+esc(hn)+"</b> e já está a caminho.")});
