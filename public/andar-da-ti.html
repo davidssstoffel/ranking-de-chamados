@@ -1662,11 +1662,11 @@ function sleepOverlay(h,d){
   c.restore();
 }
 function walker(h){
-  var p=P(h.x,h.y,0),m=modeOf(h),gold=(m==="gold"||m==="super"),o={vest:true,tool:true,front:h.face>0,fx:h.fx||0,walk:!h.act,gold:gold};
+  var p=P(h.x,h.y,0),m=modeOf(h),gold=(m==="gold"||m==="super"),o={front:h.face>0,fx:h.fx||0,walk:!h.act,gold:gold};
   if(h.act){
     if(h.act.kind==="crouch"){o.crouch=true;o.arms="type";o.tool=false;o.front=false}
     else if(h.act.kind==="dance"){o.arms="up";o.bounce=true;o.tool=false;o.mouth="open"}
-    else{o.arms=(h.act.act==="coffee"||h.act.act==="cooler")?"down":"type";o.front=h.face>0;o.tool=false;if(h.act.act==="coffee")o.cup=true}
+    else{o.arms=(h.act.act==="coffee"||h.act.act==="cooler")?"down":"type";o.front=h.face>0;o.tool=false}
   }
   if(h.react&&h.react.type==="rej")o.mouth="sad";
   var roy=isRoyal(h);
