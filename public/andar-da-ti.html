@@ -1323,7 +1323,7 @@ function avMat(L,P,pid,q){var b=avMat0(L,P,pid,q);if(!L.tex||L.cs||!TEXR[L.tex])
   if(pid===1&&(P.eyes==="closed"||P.mouth==="open")){var dx=q[0]-AHC[0],dy=q[1]-AHC[1],dz=q[2]-AHC[2],hx=AHR[0]*dx+AHR[3]*dy+AHR[6]*dz,hy=AHR[1]*dx+AHR[4]*dy+AHR[7]*dz,hz=AHR[2]*dx+AHR[5]*dy+AHR[8]*dz;
     if(hz>2.2){var ax=Math.abs(hx);if(P.eyes==="closed"&&ax>1.8&&ax<7.4&&hy>-.4&&hy<2.4)return Math.abs(hy-1)<.55?"#1a1020":L.skin;
       if(P.mouth==="open"&&ax<2.2&&hy>-6.6&&hy<-4)return hy>-4.8?"#fff":"#3a0f14"}}
-  return c||b}
+  if(!c&&pid===1&&!(P.eyes==="closed"||P.mouth==="open"))return L.skin;return c||b}
 function avMat0(L,P,pid,q){
   var x=q[0],y=q[1],z=q[2],dx,dy,dz,hx,hy,hz,Y0=P._Y0||0;
   if(pid===1||pid===2||pid===17){dx=x-AHC[0];dy=y-AHC[1];dz=z-AHC[2];hx=AHR[0]*dx+AHR[3]*dy+AHR[6]*dz;hy=AHR[1]*dx+AHR[4]*dy+AHR[7]*dz;hz=AHR[2]*dx+AHR[5]*dy+AHR[8]*dz}
@@ -1359,7 +1359,7 @@ var TPS=Math.sin(.7854),TPC=Math.cos(.7854),THS=Math.sin(.465),THC=Math.cos(.465
 function texBody(T,P,x,y,z){var h=T.h,k=.6*h/46,row=.4*h+(46-y)/46*(h-1-.4*h);if(P.mir)x=-x;
   var u=x*TPC+z*TPS,d=-x*TPS+z*TPC;return d>=0?tpx(T,0,T.cx+u*k,row):tpx(T,1,T.cx-u*k,row)}
 function texHead(T,P,hx,hy,hz,hair){var kh=(T.chin-T.eye)/10.5,row=hair&&hy>3.5?T.top+(11.5-hy)*(T.eye-3-T.top)/8:T.eye-(hy-1)*kh,kx=T.hw/10.4;if(P.mir)hx=-hx;
-  var u=hx*THC+hz*THS,d=-hx*THS+hz*THC;return d>=-1?tpx(T,0,T.hcx+u*kx,row):tpx(T,1,T.hcx-u*kx,row)}
+  var u=hx*THC+hz*THS,d=-hx*THS+hz*THC;return d>=3.5?tpx(T,0,T.hcx+u*kx,row):tpx(T,1,T.hcx-u*kx,row)}
 function segRest(p,A,B,A0,len,ex){ // transfere o ponto p (junto ao segmento A->B) para o membro esticado para baixo a partir de A0
   var dx=B[0]-A[0],dy=B[1]-A[1],dz=B[2]-A[2],l=Math.sqrt(dx*dx+dy*dy+dz*dz)||1;dx/=l;dy/=l;dz/=l;
   var ox=p[0]-A[0],oy=p[1]-A[1],oz=p[2]-A[2],s=ox*dx+oy*dy+oz*dz;
@@ -1370,7 +1370,8 @@ function segRest(p,A,B,A0,len,ex){ // transfere o ponto p (junto ao segmento A->
   return [A0[0]+a,A0[1]-s,A0[2]+b]}
 function texCol(L,P,pid,q){var T=TEXR[L.tex],x=q[0],y=q[1],z=q[2],Y0=P._Y0||0,r;
   if(pid===1||pid===2||pid===17){var dx=x-AHC[0],dy=y-AHC[1],dz=z-AHC[2];
-    return texHead(T,P,AHR[0]*dx+AHR[3]*dy+AHR[6]*dz,AHR[1]*dx+AHR[4]*dy+AHR[7]*dz,AHR[2]*dx+AHR[5]*dy+AHR[8]*dz,pid!==1)}
+    var hxx=AHR[0]*dx+AHR[3]*dy+AHR[6]*dz,hyy=AHR[1]*dx+AHR[4]*dy+AHR[7]*dz,hzz=AHR[2]*dx+AHR[5]*dy+AHR[8]*dz;if(pid!==1&&hyy<=3.5)return null;
+    return texHead(T,P,hxx,hyy,hzz,pid!==1)}
   if(pid===3||pid===4||pid===5)return texBody(T,P,x,y-Y0,z);
   if(pid>=6&&pid<=11){var sd=pid<9?-1:1,pu=sd<0?6:9,pf=pu+1,A=AARM[pf];if(!A||!A.S)return null;
     var S=A.S,l1=Math.sqrt((A.E[0]-S[0])*(A.E[0]-S[0])+(A.E[1]-S[1])*(A.E[1]-S[1])+(A.E[2]-S[2])*(A.E[2]-S[2])),S0=[sd*10.9,43.4,0];
