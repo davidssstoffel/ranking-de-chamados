@@ -367,8 +367,8 @@ function seed(){
   ["Daniel","David","Gustavo","Samuel","Taynara"].forEach(function(n,i){s.heroes.push(mkHero(n,i,0,0))});
   return s;
 }
-function load(){var s=seed();try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.log)s.log=o.log.slice(0,60)}}catch(e){}return s}
-function save(){if(SIM.ff)return;try{localStorage.setItem(KEY,JSON.stringify({log:S.log}))}catch(e){}}
+function load(){var s=seed();try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.log&&o.day===new Date().toDateString())s.log=o.log.slice(0,60)}}catch(e){}return s}
+function save(){if(SIM.ff)return;try{localStorage.setItem(KEY,JSON.stringify({log:S.log,day:new Date().toDateString()}))}catch(e){}}
 function modeOf(h){var n=h.week;return n>=12?"super":n>=10?"gold":n>=8?"coffee":n>=7?"help":n>=6?"roam":n>=5?"msg":n>=4?"phone":n>=3?"type":n>=2?"work":n>=1?"idle":"sleep"}
 function isAway(m){return m==="roam"||m==="help"||m==="coffee"||m==="gold"||m==="super"}
 function speedOf(h){var m=modeOf(h);return m==="roam"?1.9:m==="help"?3.0:m==="coffee"?(h.coffeed?4.2:3.0):m==="gold"?4.4:m==="super"?5.4:1.9}
