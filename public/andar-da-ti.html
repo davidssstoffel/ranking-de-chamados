@@ -1411,7 +1411,7 @@ function update(dt){
       if(h.extT<=0){h.fire=0;h.extT=null;say(h,"Apagado! Valeu, chamado.",3.4,true);logIt("<b>"+esc(h.name)+"</b> apagou o incêndio do computador.")}
     }
     if(h.scr){scrUpdate(h,dt);return}
-    if(h.hold&&h.loc==="seat"){if(!h.mode)h.mode=desired;h.satK="type";h.x=s.x;h.y=s.y;return}
+    if(h.hold&&h.loc==="seat"){if(!h.mode)h.mode=desired;if(h.satK!=="call")h.satK="type";h.x=s.x;h.y=s.y;return}
     if(h.loc==="seat"){
       h.x=s.x;h.y=s.y;
       if(h.mode!==desired){
@@ -1558,7 +1558,7 @@ function scene1(){
       drawChairBack(d);
       if(h&&h.loc==="seat"&&h.mode){seatedPerson(h)}
     }});
-    objs.push({k:o.cx+1.2+DESK_ROW[o.row]+1.0,b:[o.cx-1.2,DESK_ROW[o.row],o.cx+1.2,DESK_ROW[o.row]+1.0],f:function(){drawDesk(d,h);if(h&&h.loc==="seat"&&h.mode==="sleep")sleepOverlay(h,d)}});
+    objs.push({k:o.cx+1.2+DESK_ROW[o.row]+1.0,b:[o.cx-1.2,DESK_ROW[o.row],o.cx+1.2,DESK_ROW[o.row]+1.0],f:function(){drawDesk(d,h);if(h&&h.loc==="seat"&&h.mode==="sleep"&&h.satK!=="call")sleepOverlay(h,d)}});
   })(d);
   // pessoas andando
   S.heroes.forEach(function(h){if(h.loc==="away"){objs.push({k:0,dyn:[h.x,h.y],f:function(){walker(h)}})}});
@@ -1580,7 +1580,8 @@ function scene1(){
 function seatedPerson(h){
   var s=seatOf(h.desk),p=P(s.x,s.y,0),o={seated:true,front:true,fx:0};
   var m=h.mode,rj=h.react&&h.react.type==="rej";
-  if(m==="sleep")return; // desenhado depois da mesa (sleepOverlay)
+  if(m==="sleep"&&h.satK!=="call")return; // desenhado depois da mesa (sleepOverlay)
+  if(h.satK==="call"&&h.fire!==1){o.phone=true;o.eyes="open";o.mouth=Math.sin(time*9)>0?"open":null}
   if(h.fire===1){o.arms="up";o.mouth="open";o.headDy=Math.sin(time*20)>0?-1:0}
   else if(h.fire===2){o.arms="type"}
   else if(m==="idle"){o.eyes=Math.sin(time*1.1+h.desk*3)>.97?"closed":"open";
@@ -1672,8 +1673,9 @@ function overlay(h){
   // balão de fala
   var txt2=null,col="#fff";
   if(h.react){txt2=h.react.type==="wake"?"!":h.react.type==="idea"?"💡":h.react.type==="rej"?"💢":h.react.type==="ring"?"📞":null}
-  var bubble=txt2||(h.say&&!(h.mode==="sleep"&&h.loc==="seat")?h.say:(h.mode==="sleep"&&h.say&&h.say.indexOf("Zzz")<0?h.say:null));
-  if(h.mode==="sleep"&&h.loc==="seat")bubble=txt2;
+  var slp=h.mode==="sleep"&&h.loc==="seat"&&h.satK!=="call";
+  var bubble=txt2||(h.say&&!slp?h.say:(h.mode==="sleep"&&h.say&&h.say.indexOf("Zzz")<0?h.say:null));
+  if(slp)bubble=txt2;
   if(bubble)BUBQ.push({x0:x0,y0:y0,ly:ly,text:bubble});
   c.restore();
 }
@@ -1925,16 +1927,18 @@ function chamarThiago(){
     if(st===200){closeModal();logIt("<b>"+esc(cur.name)+"</b> ligou para o Thiago.")}
     else alert(j.error||"Não foi possível ligar para o Thiago.")})}
 function callThiagoScene(h,tries){
-  if(!h||h.hold||TH.q.some(function(q){return q.id===h.id}))return;
-  var hid=h.id,hn=h.name;tries=tries||0;
-  /* só liga quem está sentado na própria mesa, acordado e sem outra ligação; os outros esperam voltar para a mesa */
-  var ok=h.loc==="seat"&&h.mode&&h.mode!=="sleep"&&!h.coffeeStage;
-  if(!ok){
-    if(tries<24){later(2.5,function(){var x=find(hid);if(x)callThiagoScene(x,tries+1)});return}
+  tries=tries||0;
+  if(!h||(tries===0&&(h.hold||TH.q.some(function(q){return q.id===h.id}))))return;
+  var hid=h.id,hn=h.name;
+  /* a ligação sai da mesa: quem está fora volta para a mesa primeiro; quem dorme acorda para ligar */
+  if(h.loc!=="seat"||h.coffeeStage){
+    if(h.loc==="away"&&!h.scr&&!h.returning&&!TH.q.length){var ln=0,bd=1e9;LY.forEach(function(l,i){var d=Math.abs(l-h.y);if(d<bd){bd=d;ln=i}});h.hold=true;h.act=null;h.returning=true;h.path=routeToSeat(h,{ax:nearV(h.x),line:ln})}
+    if(tries<45){later(1,function(){var x=find(hid);if(x)callThiagoScene(x,tries+1)});return}
     TH.q.push({type:"meet",id:hid});logIt("<b>Thiago Morais</b> foi chamar <b>"+esc(hn)+"</b> para conversar na sala.");return}
-  h.react={type:"ring",t:2.2};h.satK="call";
+  h.hold=true;h.react={type:"ring",t:2.2};h.satK="call";h.satT=9;
   say(h,"Alô, Thiago? Podemos conversar?",4.6,true);
-  later(5.2,function(){var x=find(hid);if(x&&x.satK==="call"&&!x.coffeeStage&&x.mode!=="phone"&&x.mode!=="msg")x.satK="type";
+  /* Thiago aparece uns 8 s depois do "alô" */
+  later(8,function(){var x=find(hid);if(x&&x.satK==="call"&&!x.coffeeStage&&x.mode!=="phone"&&x.mode!=="msg")x.satK="type";
     TH.q.push({type:"meet",id:hid});logIt("<b>Thiago Morais</b> atendeu a ligação de <b>"+esc(hn)+"</b> e já está a caminho.")})}
 /* ---- Todos os chamados já registrados (com busca) ---- */
 function histModal(){
