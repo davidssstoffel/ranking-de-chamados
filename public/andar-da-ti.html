@@ -1434,16 +1434,17 @@ function drawPerson(h,sx,sy,o){
   var e=avGet(L,V,P);
   c.save();c.translate(Math.round(sx),Math.round(sy-(o.bounce?Math.abs(Math.sin(time*9))*7:0)));
   if(!o.seated){c.fillStyle="rgba(0,0,0,.35)";c.beginPath();c.ellipse(0,1,13,5.5,0,0,6.28);c.fill()}
-  c.imageSmoothingEnabled=false;var dy=o.headDy||0;c.drawImage(e.cv,-AVX,-AVY+dy);
+  avSm(c);var dy=o.headDy||0;c.drawImage(e.cv,-AVX,-AVY+dy);
   c.scale(SC,SC);
   var hy=-56-e.Y0/SC+dy/SC;
   if(TID&&(TID!=="aniversario"||(h&&BDN.indexOf(h.name)>=0))&&!L.suit&&L.top!=="suit"&&!L.cs&&!(h&&isRoyal(h)))themeHat(TID,hy,U,i,V.charAt(0)==="F");
   c.restore();
   if(!o.seated&&!h._w){h._w=1;avWarm(L,h)}
 }
+function avSm(c){var k=1;try{k=c.getTransform().a}catch(e){}if(k<.98){c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'}else c.imageSmoothingEnabled=false}
 function drawSleepHead(h,d,x,y,br){
   var L=avLook(h,{}),P={ph:-1,eyes:"closed",sleep:[.32,-.12]},e=avGet(L,"F",P),c=cx2;
-  c.save();c.translate(Math.round(x),Math.round(y+br*.4));c.imageSmoothingEnabled=false;c.drawImage(e.cv,-AVX,-AVY);c.restore()}
+  c.save();c.translate(Math.round(x),Math.round(y+br*.4));avSm(c);c.drawImage(e.cv,-AVX,-AVY);c.restore()}
 
 
 /* ============================== Rotas ============================== */
