@@ -27,7 +27,9 @@ interface User { u: string; name: string; role: Role; desk: number; salt: string
 interface Ticket { id: string; num: string; u: string; name: string; by: string; ts: number; at?: number; dk: string; wk: string; rj?: number; fixed?: number }
 /** Acontecimentos que todos os aparelhos encenam (chamar o Thiago, auditoria do relatório). */
 interface Ev { id: string; type: "chamar" | "auditoria"; u: string; ts: number; nums?: string[] }
-interface Doc { v: 1; rev?: number; lastWk?: string; users: User[]; tickets: Ticket[]; events?: Ev[] }
+interface Doc { v: 1; rev?: number; lastWk?: string; users: User[]; tickets: Ticket[]; events?: Ev[]; phrases?: Phrase[] }
+interface Phrase { id: string; t: string; c: string; by: string }
+const PHR_CATS = ["geral", "telefone", "ajuda", "impressora", "rack", "fogo", "obrigado"];
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -106,6 +108,7 @@ function publicState(doc: Doc) {
     users: doc.users.map((x) => ({ u: x.u, name: x.name, role: x.role, desk: x.desk, medals: x.medals || 0 })),
     // Semana atual + chamados de semanas anteriores rejeitados/refeitos nesta semana (para a animação do incêndio).
     tickets: doc.tickets.filter((t) => t.wk === weekKey() || (!!t.rj && weekKey(Math.max(t.rj, t.fixed || 0)) === weekKey())),
+    phrases: (doc.phrases || []).map((x) => ({ id: x.id, t: x.t, c: x.c })),
     rev: doc.rev || 0,
     events: (doc.events || []).filter((e) => e.ts > Date.now() - EV_KEEP),
     wk: weekKey(),
@@ -321,6 +324,28 @@ export async function POST(req: Request): Promise<Response> {
 
     // Ações só de administrador.
     if (!isAdmin) throw new Fail(403, "Apenas administradores podem fazer isso.");
+
+    if (a === "frase_add") {
+      const t = str("text", 120).replace(/\s+/g, " ").trim(), c = str("cat", 20);
+      if (t.length < 3 || t.length > 100) throw new Fail(400, "A frase precisa ter de 3 a 100 caracteres.");
+      if (!PHR_CATS.includes(c)) throw new Fail(400, "Escolha onde a frase será usada.");
+      return await run((doc, self) => {
+        const L = (doc.phrases = doc.phrases || []);
+        if (L.length >= 200) throw new Fail(400, "Limite de 200 frases extras atingido. Exclua alguma antes.");
+        if (L.some((x) => x.t.toLowerCase() === t.toLowerCase() && x.c === c)) throw new Fail(409, "Essa frase já foi adicionada.");
+        L.push({ id: "f" + randomBytes(5).toString("hex"), t, c, by: self.u });
+        return true;
+      });
+    }
+    if (a === "frase_del") {
+      const id = str("id", 40);
+      return await run((doc) => {
+        const n = (doc.phrases || []).length;
+        doc.phrases = (doc.phrases || []).filter((x) => x.id !== id);
+        if (doc.phrases.length === n) throw new Fail(404, "Frase não encontrada.");
+        return true;
+      });
+    }
 
     if (a === "excluir") {
       const id = str("id", 40);
