@@ -1942,9 +1942,9 @@ function callThiagoScene(h,tries){
     TH.q.push({type:"meet",id:hid});logIt("<b>Thiago Morais</b> foi chamar <b>"+esc(hn)+"</b> para conversar na sala.");return}
   h.hold=true;h.react={type:"ring",t:2.2};h.satK="call";h.satT=6;
   say(h,"Alô, Thiago? Podemos conversar?",4.6,true);
-  /* Thiago sai do elevador logo depois do "alô" e chega à mesa uns 8 s depois da ligação */
-  later(1.6,function(){TH.q.push({type:"meet",id:hid});logIt("<b>Thiago Morais</b> atendeu a ligação de <b>"+esc(hn)+"</b> e já está a caminho.")});
-  later(5.2,function(){var x=find(hid);if(x&&x.satK==="call"&&!x.coffeeStage&&x.mode!=="phone"&&x.mode!=="msg")x.satK="type"})}
+  /* Thiago sai do elevador uns 5 s depois do "alô" */
+  later(5,function(){TH.q.push({type:"meet",id:hid});logIt("<b>Thiago Morais</b> atendeu a ligação de <b>"+esc(hn)+"</b> e já está a caminho.")});
+  later(5.6,function(){var x=find(hid);if(x&&x.satK==="call"&&!x.coffeeStage&&x.mode!=="phone"&&x.mode!=="msg")x.satK="type"})}
 /* ---- Todos os chamados já registrados (com busca) ---- */
 function histModal(){
   openModal('<h2>Todos os chamados</h2><p class="h">Tudo o que já foi registrado, de todas as semanas. Pesquise pelo número, pelo nome ou pela data (ex.: 342866, Samuel, 18/11).</p>'+
