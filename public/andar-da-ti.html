@@ -774,6 +774,7 @@ function camSay(t,d){CAM.bub=t;CAM.bubT=d||2.4}
 function camPuff(){var p=P(CAM.x,CAM.y,CAM.z);for(var i=0;i<18;i++)sparks.push({x:p[0],y:p[1]-30,vx:(rfx()-.5)*120,vy:-20-rfx()*60,t:.6+rfx()*.4,c:i%3?"#e8ecff":"#9aa6d0",g:30})}
 function camStart(who,opt){opt=opt||{};
   if(CAM.st!=="off")return false;
+  try{ding()}catch(e){}
   CAM.who=who;CAM.t=0;CAM.step=0;CAM.say=0;CAM.alpha=1;CAM.z=0;CAM.bub=null;CAM.walk=0;CAM.costume=null;CAM.face=1;CAM.fx=1;CAM.moving=true;
   if(who==="igor"){
     CAM.st="walk";CAM.x=1.8;CAM.y=6.9;CAM.path=[{x:5.75,y:6.9},{x:9.25,y:6.9},{x:12.75,y:6.9},{x:16.3,y:6.9}];ELV[1]=time+1.6;
@@ -2170,6 +2171,12 @@ function jingle(){
     o.connect(g);g.connect(c.destination);o2.connect(g2);g2.connect(c.destination);
     o.start(t);o.stop(t+n[1]*1.2);o2.start(t);o2.stop(t+n[1]*1.1);t+=n[1]});
   return true}
+/* aviso rápido (dois toques) quando um visitante (Danilo ou Igor) vai aparecer */
+function ding(){
+  if(!AU.on)return;var c=auCtx();if(!c||c.state!=="running")return;
+  var t=c.currentTime+.02;[[880,.09],[1318.5,.16]].forEach(function(n){var o=c.createOscillator(),g=c.createGain();
+    o.type="sine";o.frequency.value=n[0];g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+.015);g.gain.exponentialRampToValueAtTime(.001,t+n[1]+.08);
+    o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+n[1]+.1);t+=n[1]})}
 function auBtn(){var b=$("bSnd");if(b)b.textContent=AU.on?"🔊":"🔇"}
 function auCheck(){
   if(!AU.on)return;
