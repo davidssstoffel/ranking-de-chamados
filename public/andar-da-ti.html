@@ -859,7 +859,7 @@ function drawThiago(){
     c.fillStyle="#c0392b";c.fillRect(sx-5,p[1]-24,10,16);c.fillStyle="#8e1f14";c.fillRect(sx-5,p[1]-10,10,2);
     c.fillStyle="#ffd24a";c.fillRect(sx-5,p[1]-30,10,6);c.fillRect(sx-5,p[1]-34,2,4);c.fillRect(sx-1,p[1]-35,2,5);c.fillRect(sx+3,p[1]-34,2,4);
     c.fillStyle="#ffd24a";c.fillRect(sx+8,p[1]-46,3,40);c.fillStyle="#5ad2ff";c.fillRect(sx+6,p[1]-52,7,7)}
-  drawTag(p[0],p[1]-17*U-6,"Thiago Morais","👔","#ffd24a",TH.bub);
+  drawTag(p[0],p[1]-17*U-6,"Thiago Morais","👔","#ffd24a",TH.bub,true);
 }
 function thSay(t,d){TH.bub=t;TH.bubT=d||3.8}
 function thWalk(dt){
@@ -1492,7 +1492,7 @@ function frame(){
   crownId=(S.royal&&S.royal.wk===weekKey())?S.royal.id:null;
   c.clearRect(0,0,CW,CH);bgFill();scene();
 }
-var BUBQ=[],BUBPOS={},BUBTM=0;
+var BUBQ=[];
 /* Balões: cada um entra na fila com a posição de quem fala; ao desenhar, os que se sobrepõem sobem em degraus
    (com o rabinho esticado até quem fala), para que dê para ler todos. */
 /* quebra o texto do balão em linhas equilibradas (nenhuma linha muito maior que a outra) */
@@ -1506,28 +1506,25 @@ function bubLines(c,text,maxW){
   var o2=[],cu="";words.forEach(function(x){var t=cu?cu+" "+x:x;if(cu&&c.measureText(t).width>maxW){o2.push(cu);cu=x}else cu=t});o2.push(cu);return o2}
 function flushBub(){
   var L=BUBQ.slice(),c=cx2,placed=[];BUBQ.length=0;if(!L.length)return;
-  c.save();c.font="800 13px Trebuchet MS,sans-serif";L.forEach(function(e){e.lines=bubLines(c,e.text,150);e.bw=Math.max(34,Math.max.apply(null,e.lines.map(function(t){return c.measureText(t).width}))+20);e.bh=10+16*e.lines.length});c.restore();
-  L.sort(function(a,b){return b.y0-a.y0});
-  function geo(e,off,dx){var bx=Math.max(6,Math.min(CW-6-e.bw,Math.round(e.x0-e.bw/2+dx))),by=e.ly-8-e.bh-off,base=Math.max(bx+14,Math.min(bx+e.bw-14,e.x0));return {bx:bx,by:by,base:base}}
-  function R(e,x,y,w,h){return {x:e.x0+(x-e.x0)*LS,y:e.y0+(y-e.y0)*LS,w:w*LS,h:h*LS}}
-  function ov(r,list,pad){var n=0;for(var i=0;i<list.length;i++){var q=list[i];if(r.x<q.x+q.w+pad&&r.x+r.w+pad>q.x&&r.y<q.y+q.h+pad&&r.y+r.h+pad>q.y)n++}return n}
-  /* como no começo: o balão fica em cima de quem fala (acompanha quem anda); só sobe se bater em outro balão */
+  c.save();c.font="800 13px Trebuchet MS,sans-serif";L.forEach(function(e){e.lines=bubLines(c,e.text,175);e.bw=Math.max(34,Math.max.apply(null,e.lines.map(function(t){return c.measureText(t).width}))+20);e.bh=10+16*e.lines.length;e.off=0});c.restore();
+  /* a fala do Thiago fica por cima dos balões dos outros (sem desviar nem empurrar) */
+  var TOP=L.filter(function(e){return e.top});L=L.filter(function(e){return !e.top});
   L.sort(function(a,b){return b.y0-a.y0});
   L.forEach(function(e){
-    var off=0;
-    for(var g=0;g<14;g++){var gg=geo(e,off,0),r=R(e,gg.bx,gg.by,e.bw,e.bh);if(!ov(r,placed,4))break;off+=e.bh+4}
-    var g2=geo(e,off,0);e.G=g2;placed.push(R(e,g2.bx,g2.by,e.bw,e.bh))});
-  L.forEach(function(e){
+    function rect(){var bx=e.x0-e.bw/2,by=e.ly-8-e.bh-e.off;return {x:e.x0+(bx-e.x0)*LS,y:e.y0+(by-e.y0)*LS,w:e.bw*LS,h:e.bh*LS}}
+    for(var g=0;g<14;g++){var r=rect(),hit=false;
+      for(var i=0;i<placed.length;i++){var q=placed[i];if(r.x<q.x+q.w+4&&r.x+r.w+4>q.x&&r.y<q.y+q.h+4&&r.y+r.h+4>q.y){hit=true;break}}
+      if(!hit)break;e.off+=e.bh+4}
+    placed.push(rect())});
+  L.concat(TOP).forEach(function(e){
     c.save();c.translate(e.x0,e.y0);c.scale(LS,LS);c.translate(-e.x0,-e.y0);
     c.font="800 13px Trebuchet MS,sans-serif";
-    var bx=e.G.bx,by=e.G.by,base=e.G.base;
+    var bx=Math.max(6,Math.min(CW-6-e.bw,Math.round(e.x0-e.bw/2))),by=e.ly-8-e.bh-e.off;
     c.fillStyle="#fff";rr(bx,by,e.bw,e.bh,9);c.fill();c.strokeStyle="#0a0f20";c.lineWidth=2;c.stroke();
-    c.beginPath();c.moveTo(base-7,by+e.bh);c.lineTo(e.x0,e.ly-1);c.lineTo(base+7,by+e.bh);c.closePath();c.fillStyle="#fff";c.fill();c.stroke();
-    c.fillStyle="#fff";c.fillRect(base-6,by+e.bh-2,12,3);
+    c.beginPath();c.moveTo(e.x0-5,by+e.bh);c.lineTo(e.x0,e.ly-1);c.lineTo(e.x0+5,by+e.bh);c.closePath();c.fillStyle="#fff";c.fill();c.stroke();
     c.fillStyle="#17203a";c.textAlign="center";e.lines.forEach(function(t,i){c.fillText(t,bx+e.bw/2,by+18+i*16)});c.restore()})
 }
-var TAGR=[];
-function scene(){TAGR.length=0;scene1();themeTint();flushBub()}
+function scene(){scene1();themeTint();flushBub()}
 function scene1(){
   var c=cx2;
   fl=1;drawWalls();drawFloor();drawElevator();partyBack();
@@ -1561,7 +1558,7 @@ function scene1(){
       drawChairBack(d);
       if(h&&h.loc==="seat"&&h.mode){seatedPerson(h)}
     }});
-    objs.push({k:o.cx+1.2+DESK_ROW[o.row]+1.0,b:[o.cx-1.2,DESK_ROW[o.row],o.cx+1.2,DESK_ROW[o.row]+1.0],f:function(){drawDesk(d,h);if(h&&h.loc==="seat"&&h.mode==="sleep"&&h.satK!=="call")sleepOverlay(h,d)}});
+    objs.push({k:o.cx+1.2+DESK_ROW[o.row]+1.0,b:[o.cx-1.2,DESK_ROW[o.row],o.cx+1.2,DESK_ROW[o.row]+1.0],f:function(){drawDesk(d,h);if(h&&h.loc==="seat"&&h.mode==="sleep")sleepOverlay(h,d)}});
   })(d);
   // pessoas andando
   S.heroes.forEach(function(h){if(h.loc==="away"){objs.push({k:0,dyn:[h.x,h.y],f:function(){walker(h)}})}});
@@ -1583,9 +1580,8 @@ function scene1(){
 function seatedPerson(h){
   var s=seatOf(h.desk),p=P(s.x,s.y,0),o={seated:true,front:true,fx:0};
   var m=h.mode,rj=h.react&&h.react.type==="rej";
-  if(m==="sleep"&&h.satK!=="call")return; // desenhado depois da mesa (sleepOverlay)
-  if(h.satK==="call"&&h.fire!==1){o.phone=true;o.eyes="open";o.mouth=Math.sin(time*9)>0?"open":null}
-  else if(h.fire===1){o.arms="up";o.mouth="open";o.headDy=Math.sin(time*20)>0?-1:0}
+  if(m==="sleep")return; // desenhado depois da mesa (sleepOverlay)
+  if(h.fire===1){o.arms="up";o.mouth="open";o.headDy=Math.sin(time*20)>0?-1:0}
   else if(h.fire===2){o.arms="type"}
   else if(m==="idle"){o.eyes=Math.sin(time*1.1+h.desk*3)>.97?"closed":"open";
     if(h.react&&h.react.type==="wake"){o.arms="up";o.mouth="open"}
@@ -1646,14 +1642,13 @@ function royalFront(x,y){var c=cx2,u=U;c.save();c.translate(Math.round(x),Math.r
   var k=Math.sin(time*8);if(k>0){c.strokeStyle="#fff";c.lineWidth=2;var sx=-2*u,sy=-21*u,r=2+k*2;c.beginPath();c.moveTo(sx-r,sy);c.lineTo(sx+r,sy);c.moveTo(sx,sy-r);c.lineTo(sx,sy+r);c.stroke()}
   c.restore()}
 var LS=1;
-function drawTag(x0,y0,txt,ic,col,bubble){
+function drawTag(x0,y0,txt,ic,col,bubble,top){
   var c=cx2;c.save();c.translate(x0,y0);c.scale(LS,LS);c.translate(-x0,-y0);
   c.font="800 13px Trebuchet MS,sans-serif";var w=c.measureText(txt).width+34,lx=Math.round(x0-w/2),ly=Math.round(y0-22);
   c.fillStyle="rgba(10,14,32,.88)";rr(lx,ly,w,22,11);c.fill();c.strokeStyle=col;c.lineWidth=2;c.stroke();
   c.textAlign="left";c.fillStyle="#fff";c.fillText(ic,lx+6,ly+16);c.fillText(txt,lx+26,ly+16);
   c.restore();
-  TAGR.push({x:x0+(lx-x0)*LS,y:y0+(ly-y0)*LS,w:w*LS,h:22*LS,own:x0+","+y0});
-  if(bubble)BUBQ.push({x0:x0,y0:y0,ly:ly,text:bubble,key:"t:"+txt,walk:true});
+  if(bubble)BUBQ.push({x0:x0,y0:y0,ly:ly,text:bubble,top:top});
 }
 function overlay(h){
   var c=cx2,y0,x0,head;
@@ -1666,7 +1661,6 @@ function overlay(h){
   var st=STATE[h.mode||"sleep"],txt=h.name,fs=13;
   c.font="800 "+fs+"px Trebuchet MS,sans-serif";var w=c.measureText(txt).width+34;
   var lx=Math.round(x0-w/2),ly=Math.round(y0-22-(isRoyal(h)?16:0));
-  TAGR.push({x:x0+(lx-x0)*LS,y:y0+(ly-y0)*LS,w:w*LS,h:22*LS,own:x0+","+y0});
   c.fillStyle="rgba(10,14,32,.88)";rr(lx,ly,w,22,11);c.fill();c.strokeStyle=SHIRTS[h.desk%8];c.lineWidth=2;c.stroke();
   c.textAlign="left";c.fillStyle="#fff";c.fillText(st.ic,lx+6,ly+16);c.fillText(txt,lx+26,ly+16);
   // Zzz
@@ -1678,10 +1672,9 @@ function overlay(h){
   // balão de fala
   var txt2=null,col="#fff";
   if(h.react){txt2=h.react.type==="wake"?"!":h.react.type==="idea"?"💡":h.react.type==="rej"?"💢":h.react.type==="ring"?"📞":null}
-  var slp=h.mode==="sleep"&&h.loc==="seat"&&h.satK!=="call";
-  var bubble=txt2||(h.say&&!slp?h.say:(h.mode==="sleep"&&h.say&&h.say.indexOf("Zzz")<0?h.say:null));
-  if(slp)bubble=txt2;
-  if(bubble)BUBQ.push({x0:x0,y0:y0,ly:ly,text:bubble,key:"h:"+h.id,walk:h.loc!=="seat"});
+  var bubble=txt2||(h.say&&!(h.mode==="sleep"&&h.loc==="seat")?h.say:(h.mode==="sleep"&&h.say&&h.say.indexOf("Zzz")<0?h.say:null));
+  if(h.mode==="sleep"&&h.loc==="seat")bubble=txt2;
+  if(bubble)BUBQ.push({x0:x0,y0:y0,ly:ly,text:bubble});
   c.restore();
 }
 function rr(x,y,w,h,r){var c=cx2;c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath()}
@@ -1932,19 +1925,17 @@ function chamarThiago(){
     if(st===200){closeModal();logIt("<b>"+esc(cur.name)+"</b> ligou para o Thiago.")}
     else alert(j.error||"Não foi possível ligar para o Thiago.")})}
 function callThiagoScene(h,tries){
-  tries=tries||0;
-  if(!h||(tries===0&&(h.hold||TH.q.some(function(q){return q.id===h.id}))))return;
-  var hid=h.id,hn=h.name;
-  /* a ligação sai da mesa: quem está fora volta para a mesa primeiro; quem dorme acorda para ligar */
-  if(h.loc!=="seat"||h.coffeeStage){
-    if(h.loc==="away"&&!h.scr&&!h.returning&&!TH.q.length){var ln=0,bd=1e9;LY.forEach(function(l,i){var d=Math.abs(l-h.y);if(d<bd){bd=d;ln=i}});h.hold=true;h.act=null;h.returning=true;h.path=routeToSeat(h,{ax:nearV(h.x),line:ln})}
-    if(tries<45){later(1,function(){var x=find(hid);if(x)callThiagoScene(x,tries+1)});return}
+  if(!h||h.hold||TH.q.some(function(q){return q.id===h.id}))return;
+  var hid=h.id,hn=h.name;tries=tries||0;
+  /* só liga quem está sentado na própria mesa, acordado e sem outra ligação; os outros esperam voltar para a mesa */
+  var ok=h.loc==="seat"&&h.mode&&h.mode!=="sleep"&&!h.coffeeStage;
+  if(!ok){
+    if(tries<24){later(2.5,function(){var x=find(hid);if(x)callThiagoScene(x,tries+1)});return}
     TH.q.push({type:"meet",id:hid});logIt("<b>Thiago Morais</b> foi chamar <b>"+esc(hn)+"</b> para conversar na sala.");return}
-  h.hold=true;h.react={type:"ring",t:2.2};h.satK="call";h.satT=6;
+  h.react={type:"ring",t:2.2};h.satK="call";
   say(h,"Alô, Thiago? Podemos conversar?",4.6,true);
-  /* Thiago sai do elevador uns 5 s depois do "alô" */
-  later(5,function(){TH.q.push({type:"meet",id:hid});logIt("<b>Thiago Morais</b> atendeu a ligação de <b>"+esc(hn)+"</b> e já está a caminho.")});
-  later(5.6,function(){var x=find(hid);if(x&&x.satK==="call"&&!x.coffeeStage&&x.mode!=="phone"&&x.mode!=="msg")x.satK="type"})}
+  later(5.2,function(){var x=find(hid);if(x&&x.satK==="call"&&!x.coffeeStage&&x.mode!=="phone"&&x.mode!=="msg")x.satK="type";
+    TH.q.push({type:"meet",id:hid});logIt("<b>Thiago Morais</b> atendeu a ligação de <b>"+esc(hn)+"</b> e já está a caminho.")})}
 /* ---- Todos os chamados já registrados (com busca) ---- */
 function histModal(){
   openModal('<h2>Todos os chamados</h2><p class="h">Tudo o que já foi registrado, de todas as semanas. Pesquise pelo número, pelo nome ou pela data (ex.: 342866, Samuel, 18/11).</p>'+
