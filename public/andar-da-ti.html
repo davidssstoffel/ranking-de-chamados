@@ -769,7 +769,7 @@ var THFAKE={desk:0,walk:0,look:{skin:"#f3d8c2",hair:"#000",bald:true,shirt:"#1a2
 var MR={dx:15.8,iy:10.7,boss:[16.2,12.2],hero:[15.0,12.2]};
 function aq(x,y,w,d){box(x,y,w,d,14,0,"#3a4a7a");glass(x,y,w,d,14,60)}
 /* ============================== Visitas raras: Danilo e Igor ============================== */
-var CAM={st:"off",who:null,x:0,y:0,z:0,path:[],walk:0,face:1,fx:1,bub:null,bubT:0,t:0,step:0,say:0,alpha:1,costume:null,moving:false},camT=900+rnd()*1200;
+var CAM={st:"off",who:null,x:0,y:0,z:0,path:[],walk:0,face:1,fx:1,bub:null,bubT:0,t:0,step:0,say:0,alpha:1,costume:null,moving:false},camT=60+rnd()*120;
 function camSay(t,d){CAM.bub=t;CAM.bubT=d||2.4}
 function camPuff(){var p=P(CAM.x,CAM.y,CAM.z);for(var i=0;i<18;i++)sparks.push({x:p[0],y:p[1]-30,vx:(rfx()-.5)*120,vy:-20-rfx()*60,t:.6+rfx()*.4,c:i%3?"#e8ecff":"#9aa6d0",g:30})}
 function camStart(who,opt){opt=opt||{};
@@ -791,13 +791,14 @@ function camGone(){camPuff();CAM.st="off";CAM.bub=null;CAM.moving=false;
 function camUpdate(dt){
   if(CAM.bubT>0){CAM.bubT-=dt;if(CAM.bubT<=0)CAM.bub=null}
   if(CAM.st==="off"){camT-=dt;
-    if(camT<=0&&!QUIET){camT=1500+rnd()*2100;var d=spDate(wallMs()),hr=d.getHours();if(hr>=8&&hr<18&&d.getDay()>0&&d.getDay()<6&&S.heroes.length)camStart(rnd()<.6?"danilo":"igor")}
+    if(camT<=0&&!QUIET){camT=240+rnd()*360;var d=spDate(wallMs()),hr=d.getHours();if(hr>=8&&hr<18&&d.getDay()>0&&d.getDay()<6&&S.heroes.length)camStart(rnd()<.5?"danilo":"igor")}
     return}
   CAM.t+=dt;
   if(CAM.st==="drop"){CAM.z=Math.max(0,CAM.z-dt*55);CAM.walk+=dt;if(CAM.z<=0){CAM.st="walk";CAM.moving=true}return}
   if(CAM.alpha<1)CAM.alpha=Math.min(1,CAM.alpha+dt*1.6);
   if(CAM.st==="walk"){
     if(CAM.who==="igor"&&CAM.say<3&&CAM.t>.5+CAM.say*3){CAM.say++;camSay("minhoca",2.2)}
+    if(CAM.who==="danilo"&&CAM.t>.4+CAM.say*2.6){var DL=["Hehehe...","Cadê o café, hein?","Ninguém me vê...","Kkkkk","Já vou, já vou!"];camSay(DL[CAM.say%DL.length],2.2);CAM.say++}
     var n=CAM.path[0];
     if(!n){if(CAM.who==="igor"){camGone()}else{CAM.st="laugh";CAM.t=0;CAM.step=0;CAM.moving=false;CAM.face=1;CAM.fx=1}return}
     var dx=n.x-CAM.x,dy=n.y-CAM.y,d=Math.sqrt(dx*dx+dy*dy),sp=(CAM.who==="igor"?1.5:2.3)*dt;
